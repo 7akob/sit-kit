@@ -1,6 +1,6 @@
 {
   "name": "sit-kit",
-  "version": "0.1.0",
+  "version": "0.1.0-beta.1",
   "description": "Sit Kit: the official 2004scape game in a window, with tools in a sidebar.",
   "main": "main.js",
   "scripts": {
