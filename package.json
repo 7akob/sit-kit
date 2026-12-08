@@ -1,0 +1,23 @@
+{
+  "name": "sit-kit",
+  "version": "0.1.0",
+  "description": "Sit Kit: the official 2004scape game in a window, with tools in a sidebar.",
+  "main": "main.js",
+  "scripts": {
+    "postinstall": "node node_modules/electron/install.js",
+    "start": "electron .",
+    "selftest": "electron . --selftest",
+    "test": "node --test",
+    "dist": "electron-builder --win --publish never -c electron-builder.config.js"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "flavor": "public",
+  "license": "MIT",
+  "repository": "github:7akob/sit-kit"
+}

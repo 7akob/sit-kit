@@ -1,0 +1,16 @@
+{
+    "_": "Public builds show only the panels marked tested: true. Jakob sets it after checking the panel himself in the installed app.",
+    "worlds": { "tested": false, "check": "List loads with ping, star a world, Best world switches, busy times show after a few hours." },
+    "timers": { "tested": false, "check": "AFK countdown resets on input and beeps, stopwatch + laps, a timer survives an app restart, play time counts." },
+    "notes": { "tested": false, "check": "Text is still there after restarting the app." },
+    "hiscores": { "tested": false, "check": "Look up a player, click a skill, goal level shows actions; combat level line is right." },
+    "xp": { "tested": false, "check": "Start with your name, gains show after you log out in game; History and Friends tabs fill in." },
+    "prices": { "tested": false, "check": "Search an item, prices match markets.lostcity.rs." },
+    "lookup": { "tested": false, "check": "Items, monsters, clues and spells look right for a few things you know." },
+    "money": { "tested": false, "check": "Each tab loads; an alert pops up when an item is under your price." },
+    "planner": { "tested": false, "check": "Goal, Get an item and Best gear give sensible answers for your levels." },
+    "diary": { "tested": false, "check": "Days list play time/XP/screenshots, note saves; Rival loads." },
+    "gallery": { "tested": false, "check": "Screenshots show and open." },
+    "quests": { "tested": false, "check": "Ticks stay after restart, Hide done works." },
+    "links": { "tested": false, "check": "Every link opens the right page." }
+}

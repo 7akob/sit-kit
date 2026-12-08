@@ -1,0 +1,528 @@
+{
+ "item": {
+  "isFavorite": false,
+  "id": 245,
+  "game_id": 561,
+  "name": "Nature rune",
+  "slug": "naturerune",
+  "cost": 20,
+  "isSet": false,
+  "banners": null,
+  "setComponents": null
+ },
+ "listings": {
+  "data": [
+   {
+    "canManage": false,
+    "id": 106519,
+    "type": "buy",
+    "price": null,
+    "quantity": 44500,
+    "notes": null,
+    "username": "player",
+    "item": null,
+    "offers": [
+     {
+      "id": 144013,
+      "listingId": 106519,
+      "title": "For each item:",
+      "items": [
+       {
+        "id": 152084,
+        "listingOfferId": 144013,
+        "quantity": 440,
+        "item_id": 403,
+        "item": {
+         "id": 403,
+         "game_id": 995,
+         "name": "Coins",
+         "slug": "coins",
+         "cost": 1
+        }
+       }
+      ]
+     }
+    ],
+    "updatedAt": "2026-12-08T14:02:16+00:00",
+    "soldAt": null,
+    "deletedAt": null,
+    "pausedAt": null
+   },
+   {
+    "canManage": false,
+    "id": 108593,
+    "type": "buy",
+    "price": null,
+    "quantity": 1000,
+    "notes": null,
+    "username": "player",
+    "item": null,
+    "offers": [
+     {
+      "id": 146707,
+      "listingId": 108593,
+      "title": "For each item:",
+      "items": [
+       {
+        "id": 154957,
+        "listingOfferId": 146707,
+        "quantity": 475,
+        "item_id": 403,
+        "item": {
+         "id": 403,
+         "game_id": 995,
+         "name": "Coins",
+         "slug": "coins",
+         "cost": 1
+        }
+       }
+      ]
+     }
+    ],
+    "updatedAt": "2026-12-08T05:35:54+00:00",
+    "soldAt": null,
+    "deletedAt": null,
+    "pausedAt": null
+   },
+   {
+    "canManage": false,
+    "id": 108133,
+    "type": "buy",
+    "price": null,
+    "quantity": 10000,
+    "notes": "note",
+    "username": "player",
+    "item": null,
+    "offers": [
+     {
+      "id": 146117,
+      "listingId": 108133,
+      "title": "For each item:",
+      "items": [
+       {
+        "id": 154322,
+        "listingOfferId": 146117,
+        "quantity": 435,
+        "item_id": 403,
+        "item": {
+         "id": 403,
+         "game_id": 995,
+         "name": "Coins",
+         "slug": "coins",
+         "cost": 1
+        }
+       }
+      ]
+     }
+    ],
+    "updatedAt": "2026-12-08T02:05:53+00:00",
+    "soldAt": null,
+    "deletedAt": null,
+    "pausedAt": null
+   },
+   {
+    "canManage": false,
+    "id": 108436,
+    "type": "buy",
+    "price": null,
+    "quantity": 25000,
+    "notes": null,
+    "username": "player",
+    "item": null,
+    "offers": [
+     {
+      "id": 146508,
+      "listingId": 108436,
+      "title": "For each item:",
+      "items": [
+       {
+        "id": 154753,
+        "listingOfferId": 146508,
+        "quantity": 435,
+        "item_id": 403,
+        "item": {
+         "id": 403,
+         "game_id": 995,
+         "name": "Coins",
+         "slug": "coins",
+         "cost": 1
+        }
+       }
+      ]
+     }
+    ],
+    "updatedAt": "2026-12-07T21:25:46+00:00",
+    "soldAt": null,
+    "deletedAt": null,
+    "pausedAt": null
+   }
+  ]
+ },
+ "soldListings": {
+  "data": [
+   {
+    "canManage": false,
+    "id": 108708,
+    "type": "sell",
+    "price": null,
+    "quantity": 1000,
+    "notes": null,
+    "username": "player",
+    "item": null,
+    "offers": [
+     {
+      "id": 146850,
+      "listingId": 108708,
+      "title": "For each item:",
+      "items": [
+       {
+        "id": 155110,
+        "listingOfferId": 146850,
+        "quantity": 485,
+        "item_id": 403,
+        "item": {
+         "id": 403,
+         "game_id": 995,
+         "name": "Coins",
+         "slug": "coins",
+         "cost": 1
+        }
+       }
+      ]
+     }
+    ],
+    "updatedAt": "2026-12-08T05:40:05+00:00",
+    "soldAt": "2026-12-08T05:40:05+00:00",
+    "deletedAt": null,
+    "pausedAt": null
+   },
+   {
+    "canManage": false,
+    "id": 108658,
+    "type": "sell",
+    "price": null,
+    "quantity": 2311,
+    "notes": "note",
+    "username": "player",
+    "item": null,
+    "offers": [
+     {
+      "id": 146790,
+      "listingId": 108658,
+      "title": "For each item:",
+      "items": [
+       {
+        "id": 155040,
+        "listingOfferId": 146790,
+        "quantity": 480,
+        "item_id": 403,
+        "item": {
+         "id": 403,
+         "game_id": 995,
+         "name": "Coins",
+         "slug": "coins",
+         "cost": 1
+        }
+       }
+      ]
+     }
+    ],
+    "updatedAt": "2026-12-08T01:35:03+00:00",
+    "soldAt": "2026-12-08T01:35:03+00:00",
+    "deletedAt": null,
+    "pausedAt": null
+   },
+   {
+    "canManage": false,
+    "id": 108625,
+    "type": "sell",
+    "price": null,
+    "quantity": 2000,
+    "notes": "note",
+    "username": "player",
+    "item": null,
+    "offers": [
+     {
+      "id": 146745,
+      "listingId": 108625,
+      "title": "For each item:",
+      "items": [
+       {
+        "id": 154995,
+        "listingOfferId": 146745,
+        "quantity": 1000,
+        "item_id": 638,
+        "item": {
+         "id": 638,
+         "game_id": 1515,
+         "name": "Yew logs",
+         "slug": "yew_logs",
+         "cost": 160
+        }
+       }
+      ]
+     }
+    ],
+    "updatedAt": "2026-12-07T23:10:39+00:00",
+    "soldAt": "2026-12-07T23:10:39+00:00",
+    "deletedAt": null,
+    "pausedAt": null
+   },
+   {
+    "canManage": false,
+    "id": 108457,
+    "type": "sell",
+    "price": null,
+    "quantity": 2000,
+    "notes": "note",
+    "username": "player",
+    "item": null,
+    "offers": [
+     {
+      "id": 146532,
+      "listingId": 108457,
+      "title": "For each item:",
+      "items": [
+       {
+        "id": 154778,
+        "listingOfferId": 146532,
+        "quantity": 500,
+        "item_id": 403,
+        "item": {
+         "id": 403,
+         "game_id": 995,
+         "name": "Coins",
+         "slug": "coins",
+         "cost": 1
+        }
+       }
+      ]
+     }
+    ],
+    "updatedAt": "2026-12-06T23:06:18+00:00",
+    "soldAt": "2026-12-06T23:06:18+00:00",
+    "deletedAt": null,
+    "pausedAt": null
+   },
+   {
+    "canManage": false,
+    "id": 108307,
+    "type": "sell",
+    "price": null,
+    "quantity": 1000,
+    "notes": null,
+    "username": "player",
+    "item": null,
+    "offers": [
+     {
+      "id": 146341,
+      "listingId": 108307,
+      "title": "For each item:",
+      "items": [
+       {
+        "id": 154566,
+        "listingOfferId": 146341,
+        "quantity": 500,
+        "item_id": 403,
+        "item": {
+         "id": 403,
+         "game_id": 995,
+         "name": "Coins",
+         "slug": "coins",
+         "cost": 1
+        }
+       }
+      ]
+     }
+    ],
+    "updatedAt": "2026-12-06T07:06:01+00:00",
+    "soldAt": "2026-12-06T07:06:01+00:00",
+    "deletedAt": null,
+    "pausedAt": null
+   },
+   {
+    "canManage": false,
+    "id": 108173,
+    "type": "sell",
+    "price": null,
+    "quantity": 2000,
+    "notes": "note",
+    "username": "player",
+    "item": null,
+    "offers": [
+     {
+      "id": 146167,
+      "listingId": 108173,
+      "title": "For each item:",
+      "items": [
+       {
+        "id": 154374,
+        "listingOfferId": 146167,
+        "quantity": 500,
+        "item_id": 403,
+        "item": {
+         "id": 403,
+         "game_id": 995,
+         "name": "Coins",
+         "slug": "coins",
+         "cost": 1
+        }
+       }
+      ]
+     }
+    ],
+    "updatedAt": "2026-12-05T18:47:13+00:00",
+    "soldAt": "2026-12-05T18:47:13+00:00",
+    "deletedAt": null,
+    "pausedAt": null
+   },
+   {
+    "canManage": false,
+    "id": 108170,
+    "type": "sell",
+    "price": null,
+    "quantity": 1000,
+    "notes": "note",
+    "username": "player",
+    "item": null,
+    "offers": [
+     {
+      "id": 146164,
+      "listingId": 108170,
+      "title": "For each item:",
+      "items": [
+       {
+        "id": 154371,
+        "listingOfferId": 146164,
+        "quantity": 500,
+        "item_id": 403,
+        "item": {
+         "id": 403,
+         "game_id": 995,
+         "name": "Coins",
+         "slug": "coins",
+         "cost": 1
+        }
+       }
+      ]
+     }
+    ],
+    "updatedAt": "2026-12-05T18:21:35+00:00",
+    "soldAt": "2026-12-05T18:21:35+00:00",
+    "deletedAt": null,
+    "pausedAt": null
+   },
+   {
+    "canManage": false,
+    "id": 107879,
+    "type": "sell",
+    "price": null,
+    "quantity": 1100,
+    "notes": "note",
+    "username": "player",
+    "item": null,
+    "offers": [
+     {
+      "id": 146064,
+      "listingId": 107879,
+      "title": "For each item:",
+      "items": [
+       {
+        "id": 154268,
+        "listingOfferId": 146064,
+        "quantity": 505,
+        "item_id": 403,
+        "item": {
+         "id": 403,
+         "game_id": 995,
+         "name": "Coins",
+         "slug": "coins",
+         "cost": 1
+        }
+       }
+      ]
+     }
+    ],
+    "updatedAt": "2026-12-05T05:10:21+00:00",
+    "soldAt": "2026-12-05T05:10:21+00:00",
+    "deletedAt": null,
+    "pausedAt": null
+   },
+   {
+    "canManage": false,
+    "id": 108053,
+    "type": "sell",
+    "price": null,
+    "quantity": 2000,
+    "notes": "note",
+    "username": "player",
+    "item": null,
+    "offers": [
+     {
+      "id": 146023,
+      "listingId": 108053,
+      "title": "For each item:",
+      "items": [
+       {
+        "id": 154227,
+        "listingOfferId": 146023,
+        "quantity": 5000,
+        "item_id": 617,
+        "item": {
+         "id": 617,
+         "game_id": 1436,
+         "name": "Rune essence",
+         "slug": "blankrune",
+         "cost": 4
+        }
+       }
+      ]
+     }
+    ],
+    "updatedAt": "2026-12-05T00:47:59+00:00",
+    "soldAt": "2026-12-05T00:47:59+00:00",
+    "deletedAt": null,
+    "pausedAt": null
+   },
+   {
+    "canManage": false,
+    "id": 107401,
+    "type": "buy",
+    "price": null,
+    "quantity": 5000,
+    "notes": "note",
+    "username": "player",
+    "item": null,
+    "offers": [
+     {
+      "id": 145954,
+      "listingId": 107401,
+      "title": "For each item:",
+      "items": [
+       {
+        "id": 154156,
+        "listingOfferId": 145954,
+        "quantity": 500,
+        "item_id": 403,
+        "item": {
+         "id": 403,
+         "game_id": 995,
+         "name": "Coins",
+         "slug": "coins",
+         "cost": 1
+        }
+       }
+      ]
+     }
+    ],
+    "updatedAt": "2026-12-04T21:08:16+00:00",
+    "soldAt": "2026-12-04T21:08:16+00:00",
+    "deletedAt": null,
+    "pausedAt": null
+   }
+  ],
+  "meta": {
+   "total": 1598
+  }
+ }
+}
