@@ -11,6 +11,8 @@ const discord = require('./discord.js');
 const SELFTEST = process.argv.includes('--selftest');
 // The installer shows only the panels marked tested in release.json; `--flavor=dev` shows them all.
 const FLAVOR = (!app.isPackaged && process.argv.find(a => a.startsWith('--flavor='))?.slice(9)) || require('./package.json').flavor || 'dev'; // --flavor=public tries the public build from the repo
+// What the window calls itself, so a repo run is never mistaken for the installed app.
+const APP_NAME = FLAVOR === 'dev' ? 'Sit Kit (dev)' : 'Sit Kit';
 const TESTED = Object.entries(require('./release.json')).filter(([, v]) => v.tested).map(([k]) => k);
 const SIDEBAR = { open: 300, closed: 40 };
 const AFK_LIMIT_MS = 90_000;
@@ -77,7 +79,7 @@ function openExternal(url) {
 function createWindow() {
     win = new BrowserWindow({
         width: 1100, height: 720, minWidth: 800, minHeight: 560, ...(settings.bounds || {}),
-        backgroundColor: '#1e1e1e', title: 'Sit Kit', icon: app.isPackaged ? undefined : path.join(__dirname, 'build', 'icon.png'), // installed: the exe's own icon
+        backgroundColor: '#1e1e1e', title: APP_NAME, icon: app.isPackaged ? undefined : path.join(__dirname, 'build', 'icon.png'), // installed: the exe's own icon
         autoHideMenuBar: true,
         alwaysOnTop: settings.alwaysOnTop,
         webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, autoplayPolicy: 'no-user-gesture-required' },
@@ -125,7 +127,7 @@ function markInput() { lastInput = Date.now(); afkWarned = false; }
 function afkSecondsLeft() { return Math.max(0, Math.ceil((AFK_LIMIT_MS - (Date.now() - lastInput)) / 1000)); }
 function updateTitle() {
     const afk = settings.afkTimer ? ` · AFK ${afkSecondsLeft()}s` : '';
-    win?.setTitle(`Sit Kit · World ${settings.world}${afk}`);
+    win?.setTitle(`${APP_NAME} · World ${settings.world}${afk}`);
 }
 setInterval(() => {
     if (!win || win.isDestroyed()) return;
