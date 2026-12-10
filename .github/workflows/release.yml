@@ -1,4 +1,4 @@
-# Push a tag like v0.2.0 to build the Windows installer and publish it as a draft GitHub release (the app updates from there).
+# Push a tag like v0.2.0 to build the Windows and Linux installers and publish them as a draft GitHub release (the app updates from there).
 # "Run workflow" on the Actions tab makes a test build instead: the installer is attached to the run, nothing is released.
 name: release
 on:
@@ -8,8 +8,13 @@ on:
 permissions:
   contents: write
 jobs:
-  windows:
-    runs-on: windows-latest
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, platform: win }
+          - { os: ubuntu-latest, platform: linux }
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,12 +22,16 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: npm test
-      - run: npx electron-builder --win --publish ${{ startsWith(github.ref, 'refs/tags/') && 'always' || 'never' }} -c electron-builder.config.js
+      - run: npx electron-builder --${{ matrix.platform }} --publish ${{ startsWith(github.ref, 'refs/tags/') && 'always' || 'never' }} -c electron-builder.config.js
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         uses: actions/upload-artifact@v4
         with:
-          name: sit-kit-test-build
-          path: dist/public/*.exe
+          name: sit-kit-test-build-${{ matrix.platform }}
+          path: |
+            dist/public/*.exe
+            dist/public/*.AppImage
+            dist/public/*.yml
+            !dist/public/builder-debug.yml
           retention-days: 7
