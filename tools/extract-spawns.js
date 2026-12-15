@@ -51,6 +51,30 @@ function block(x, z, id, shape, rot) {
     } else if (shape === 9) blocked.push([x, z]);
     else if (WALL_EDGES[shape]) walls.push([x, z, WALL_EDGES[shape][rot & 3]]);
 }
+// AFK facts per monster type, checked against Engine-TS (Npc.ts targetWithinMaxRange, NpcType defaults) on 2026-12-15:
+// a monster drops you once you stand more than maxrange+1 tiles from its spawn; maxrange defaults to wanderrange (5) + 2.
+// givechase=no: it stops as soon as it has to move. An ai_timer that runs npc_setmode(null) ends the fight by itself (imps).
+// param retreat=N: it runs away at N hitpoints or less (chickens, ducks). Table rows: [reach, hitpoints, flags].
+const timers = new Map(); // 'id' or '_category' -> timer script text
+for (const { text } of C.scripts) for (const m of text.matchAll(/^\[ai_timer,(\w+)\]([\s\S]*?)(?=^\[|(?![\s\S]))/gm)) timers.set(m[1], m[2]);
+const afkRows = [], afkKey = new Map();
+function afkOf(b) {
+    const g = k => C.get(b, k), num = (k, d) => g(k) != null ? Number(g(k)) : d;
+    const wander = num('wanderrange', 5); let max = num('maxrange', wander + 2); if (max < wander) max = wander;
+    const params = b.kv.filter(([k]) => k === 'param').map(([, v]) => v.split(','));
+    const retreat = Number(params.find(p => p[0] === 'retreat')?.[1] || 0);
+    const timer = (timers.get(b.id) || '') + (g('category') ? timers.get('_' + g('category')) || '' : '');
+    const flags = [];
+    if (/^(no|false)$/.test(g('givechase') || '')) flags.push('nochase');
+    if (/npc_setmode\(null\)/.test(timer)) flags.push('drops');
+    if (g('moverestrict') === 'nomove') flags.push('still');
+    if (g('moverestrict') === 'blocked') flags.push('swim'); // moves on water (ducks): it reaches you along the shore, not by the walk grid
+    if (retreat > 0) flags.push('flee' + retreat);
+    if (g('huntmode') && g('huntmode') !== 'none') flags.push('aggro');
+    const row = [flags.includes('still') ? 1 : max + 1, num('hitpoints', 1), flags.join(' ')], key = row.join('|');
+    if (!afkKey.has(key)) { afkKey.set(key, afkRows.length); afkRows.push(row); }
+    return afkKey.get(key);
+}
 const spawns = [], fish = [], res = [], tiles = []; // tiles: [worldX, worldZ, rgb, isOverlay]
 for (const f of fs.readdirSync(path.join(dir, 'maps')).filter(n => /^m\d+_\d+\.jm2$/.test(n))) {
     const [, mx, mz] = /m(\d+)_(\d+)/.exec(f).map(Number);
@@ -82,7 +106,7 @@ for (const f of fs.readdirSync(path.join(dir, 'maps')).filter(n => /^m\d+_\d+\.j
             }
             const level = Number(b && C.get(b, 'vislevel') || 0);
             if (!b || !/^attack$/i.test(C.get(b, 'op2') || '') || !(level >= 1) || level > maxLevel) continue;
-            spawns.push([C.get(b, 'name'), level, x, z, plane]);
+            spawns.push([C.get(b, 'name'), level, x, z, plane, afkOf(b)]);
         }
     }
 }
@@ -140,8 +164,11 @@ const labels = fs.readFileSync(path.join(dir, 'maps', 'labels.txt'), 'utf8').spl
     .map(l => /^=([^,]+),(\d+),(\d+),(\d)/.exec(l)).filter(Boolean).filter(m => m[4] === '1').map(m => [m[1], +m[2], +m[3]]);
 
 console.assert(spawns.some(s => s[0] === 'Rat' && s[1] === 1), 'expected level 1 rats');
+const afkFor = n => afkRows[spawns.find(s => s[0] === n)[5]];
+console.assert(/nochase/.test(afkFor('Imp')[2]) && /drops/.test(afkFor('Imp')[2]), 'imps should be marked no-chase + drops fight', afkFor('Imp'));
+console.assert(afkFor('Rat')[0] === 18 && afkFor('Duck')[0] === 41 && /flee1/.test(afkFor('Duck')[2]), 'rat reach 18, duck 41 + flees', afkFor('Rat'), afkFor('Duck'));
 console.assert(fish.some(f => f[0] === 'Lure/Bait'), 'expected fly fishing spots');
 console.assert(['Willow', 'Copper', 'Coal'].every(n => res.some(r => resTypes[r[0]][1] === n)), 'expected willows, copper and coal');
 const out = process.argv[4] || path.join(__dirname, '..', 'spawn-map', 'data.js');
-fs.writeFileSync(out, `// Made by app/tools/extract-spawns.js from github.com/LostCityRS/Content (MIT). Do not edit by hand.\nconst SPAWNS=${JSON.stringify({ layers, labels, spawns, fish, resTypes, res })};\n`);
+fs.writeFileSync(out, `// Made by app/tools/extract-spawns.js from github.com/LostCityRS/Content (MIT). Do not edit by hand.\nconst SPAWNS=${JSON.stringify({ layers, labels, spawns, afk: afkRows, fish, resTypes, res })};\n`);
 console.log(spawns.length, 'spawns,', new Set(spawns.map(s => s[0] + s[1])).size, 'kinds ->', out);

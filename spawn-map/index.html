@@ -38,7 +38,7 @@ li label,li>button{display:flex;gap:10px;align-items:center;padding:6px 8px;bord
 li label:hover,li>button:hover{background:var(--hov)}
 li i{width:14px;height:14px;border-radius:50%;flex:none;border:2px solid #000}
 li i.r{border-radius:3px}li i.f{background:#1565c0;border-color:#fff}
-li span{flex:1}small{color:var(--mute)}
+li span{flex:1}small{color:var(--mute)}small.no{color:var(--acc);font-weight:600}#tip .afk{font-size:13px;color:var(--mute);margin-bottom:6px}
 input[type=checkbox]{width:18px;height:18px;accent-color:var(--acc);flex:none;margin:0}
 #afk li>button{display:block;padding:8px}
 #afk b{font-weight:600}
@@ -80,7 +80,7 @@ canvas{display:block;width:100%;height:100%}
   </header>
 
   <section class="pane" id="pane-afk" role="tabpanel">
-    <p style="margin-top:12px">Fishing spots with a ticked monster within <select id="range" aria-label="Distance in tiles"><option>5</option><option>10</option><option>15</option></select> tiles. Hit the monster, then fish: it follows you and keeps you in combat.</p>
+    <p style="margin-top:12px">Fishing spots with a ticked monster within <select id="range" aria-label="Distance in steps"><option>5</option><option>10</option><option>15</option><option>25</option></select> steps that can walk to you and keeps fighting while you fish. Hit it, then fish.</p>
     <ul id="afk"></ul>
   </section>
 
@@ -138,19 +138,38 @@ for (const k in SPAWNS.layers) { imgs[k] = new Image(); imgs[k].onload = draw; i
 const walk = {};
 for (const k in SPAWNS.layers) {
   const bytes = Uint8Array.from(atob(SPAWNS.layers[k].walk), c => c.charCodeAt(0));
-  new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer().then(b => { walk[k] = new Uint8Array(b); }).catch(() => {});
+  new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer().then(b => { walk[k] = new Uint8Array(b); if (k === S.layer) afk(); }).catch(() => {});
 }
 let route = null; // { pts: [[x, z]], k, x, z, steps } from the last tapped skilling spot
 let focus = null; // { kind, res, fish }: what a tapped marker is about; the rest is drawn faint until you tap off
 
 // One entry per monster kind (name + level).
 const kinds = new Map();
-for (const [name, level, x, z, plane] of SPAWNS.spawns) {
+for (const [name, level, x, z, plane, a] of SPAWNS.spawns) {
   const key = name + '|' + level;
   if (!kinds.has(key)) kinds.set(key, { key, name, level, pts: [] });
-  kinds.get(key).pts.push([x, z, plane]);
+  kinds.get(key).pts.push([x, z, plane, a]);
+}
+// AFK facts (SPAWNS.afk rows [reach, hitpoints, flags], from the extractor): a monster keeps fighting only while you stand
+// within reach tiles of its spawn (corner excluded, like the server). "nochase"/"drops" = never use it for AFK.
+const A = i => SPAWNS.afk[i];
+const badAfk = i => /nochase|drops/.test(A(i)[2]);
+const inReach = (x, z, sp) => { const r = A(sp[3])[0], dx = Math.abs(x - sp[0]), dz = Math.abs(z - sp[1]); return Math.max(dx, dz) <= r && !(dx === r && dz === r); };
+function afkNote(row, short) {
+  const [reach, hp, flags] = row, out = [];
+  if (/nochase|drops/.test(flags)) return ['No good for AFK: it doesn\'t follow you and drops the fight by itself.'];
+  out.push(`Keeps fighting while you stand within ${reach} tiles of where it spawns.`);
+  const flee = /flee(\d+)/.exec(flags);
+  if (flee) out.push(`Runs away at ${flee[1]} HP or less (it has ${hp}): hit it softly.`);
+  else if (hp <= 3) out.push(`Only ${hp} HP: one hit can kill it.`);
+  if (!short && /aggro/.test(flags)) out.push('Attacks low-level players by itself.');
+  return out;
 }
 const sorted = [...kinds.values()].sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+for (const k of sorted) { // the most common row stands for the kind in lists
+  const n = {}; for (const p of k.pts) n[p[3]] = (n[p[3]] || 0) + 1;
+  k.a = A(Object.keys(n).sort((x, y) => n[y] - n[x])[0]); k.bad = k.pts.every(p => badAfk(p[3]));
+}
 let hue = 0; for (const k of sorted) { do hue = (hue + 137.5) % 360; while (hue > 180 && hue < 240); k.col = `hsl(${hue} 90% 58%)`; } // blue is for fishing spots
 const START = ['Rat', 'Man', 'Woman', 'Duck', 'Giant rat', 'Chicken', 'Goblin', 'Cow', 'Rabbit', 'Spider', 'Giant spider', 'Monkey', 'Monk'];
 const FISH = { 'Net/Bait': 'Net/bait: shrimp, sardine, herring', 'Lure/Bait': 'Lure/bait: trout, salmon, pike', 'Cage/Harpoon': 'Cage/harpoon: lobster, tuna, swordfish', 'Net/Harpoon': 'Net/harpoon: mackerel, cod, bass, shark', 'Net': 'Net', 'Bait': 'Bait' };
@@ -165,8 +184,8 @@ const resPts = SPAWNS.resTypes.map(() => []); for (const [i, x, z] of SPAWNS.res
 // "spawnmap" = what you have now (saved on every change); "spawnmap-defaults" = your own defaults. Monsters are saved
 // by "name|level", rocks and trees by name, so an update of the map data keeps your ticks.
 const STANDARD = () => ({
-  on: sorted.filter(k => START.includes(k.name) && k.level <= 3).map(k => k.key), res: [...RES_START], fish: true, max: 3,
-  tab: 'afk', layer: 'surface', afkRange: 10, pathRange: 100, size: 'm', group: true, names: true, ground: 'calm', keepView: true, view: null, noImp: true,
+  on: sorted.filter(k => START.includes(k.name) && k.level <= 3 && !k.bad).map(k => k.key), res: [...RES_START], fish: true, max: 3,
+  tab: 'afk', layer: 'surface', afkRange: 15, pathRange: 100, size: 'm', group: true, names: true, ground: 'calm', keepView: true, view: null, noImp: true,
 });
 const load = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
 const store = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); return true; } catch { return false; } };
@@ -200,10 +219,9 @@ const town = (x, z) => SPAWNS.labels.reduce((b, l) => { const d = Math.hypot(l[1
 const resIndex = name => SPAWNS.resTypes.findIndex(t => t[1] === name);
 const SIZE = { s: .75, m: 1, l: 1.3 };
 
-// Walk outward from a skilling spot (breadth first, 8 directions, walls and blocked tiles respected) until standing
-// next to a spawn of a ticked monster. Gives the closest one by walking, not as the crow flies.
+// Walking: breadth first, 8 directions, walls and blocked tiles respected (walk grid from the map files).
 const DIRS = [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [1, -1], [-1, -1], [-1, 1]];
-function findRoute(sx, sz, wide, R = S.pathRange) { // wide: start from every free tile within 2 (a fishing spot in a river: both banks)
+function grid() {
   const W = walk[S.layer], L = SPAWNS.layers[S.layer]; if (!W) return null;
   const idx = (x, z) => x < L.x0 || x >= L.x0 + L.w || z > L.z1 || z <= L.z1 - L.h ? -1 : (L.z1 - z) * L.w + (x - L.x0);
   const free = (x, z) => { const i = idx(x, z); return i >= 0 && !(W[i] & 1); };
@@ -213,19 +231,52 @@ function findRoute(sx, sz, wide, R = S.pathRange) { // wide: start from every fr
     return dz === 1 ? !(a & 2 || b & 8) : dz === -1 ? !(a & 8 || b & 2) : dx === 1 ? !(a & 4 || b & 16) : !(a & 16 || b & 4);
   };
   const can = (x, z, dx, dz) => dx && dz ? step(x, z, dx, 0) && step(x, z, 0, dz) && step(x + dx, z, 0, dz) && step(x, z + dz, dx, 0) : step(x, z, dx, dz);
-  const goal = new Map(); // tile -> spawn: the spawn tile and the 8 around it (ducks swim, you hit them from the shore)
-  for (const k of sorted) if (shown(k)) for (const [x, z] of k.pts) if (inLayer(z) && dist(x, z, sx, sz) <= R + 1)
-    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) { const key = (x + dx) + ',' + (z + dz); if (!goal.has(key)) goal.set(key, { k, x, z }); }
-  const prev = new Map(), q = [];
-  for (let d = 0; d <= 2 && (wide || !q.length); d++) for (let dx = -d; dx <= d; dx++) for (let dz = -d; dz <= d; dz++) // start next to the spot (trees, rocks and water can't be stood on)
-    if (dist(0, 0, dx, dz) === d && free(sx + dx, sz + dz)) { prev.set((sx + dx) + ',' + (sz + dz), null); q.push([sx + dx, sz + dz]); }
+  const wet = (x, z) => { const i = idx(x, z); return i >= 0 && !!(W[i] & 1); }; // can't walk there: water (or scenery)
+  return { free, can, wet };
+}
+// Water joined to where you stand (4 directions over tiles you can't walk on): a swimmer must start in it to reach you.
+function waterFrom(G, seeds, cx, cz, R) {
+  const seen = new Set(), q = [];
+  for (const [x, z] of seeds) for (const [dx, dz] of DIRS) if (G.wet(x + dx, z + dz)) { const k = (x + dx) + ',' + (z + dz); if (!seen.has(k)) { seen.add(k); q.push([x + dx, z + dz]); } }
+  for (let h = 0; h < q.length; h++) { const [x, z] = q[h]; if (dist(x, z, cx, cz) >= R) continue;
+    for (const [dx, dz] of DIRS.slice(0, 4)) { const k = (x + dx) + ',' + (z + dz); if (!seen.has(k) && G.wet(x + dx, z + dz)) { seen.add(k); q.push([x + dx, z + dz]); } } }
+  return seen;
+}
+// Where you stand to use a spot: the nearest free ring (trees, rocks and water can't be stood on); wide = every free
+// tile within 2 (a fishing spot in a river: both banks).
+function seedsFor(G, sx, sz, wide) {
+  const out = [];
+  for (let d = 0; d <= 2 && (wide || !out.length); d++) for (let dx = -d; dx <= d; dx++) for (let dz = -d; dz <= d; dz++)
+    if (dist(0, 0, dx, dz) === d && G.free(sx + dx, sz + dz)) out.push([sx + dx, sz + dz]);
+  return out;
+}
+// visit(x, z, key, seed) returning true stops the walk. Returns prev (path back) and steps per tile.
+function bfs(G, seeds, cx, cz, R, visit) {
+  const prev = new Map(), steps = new Map(), orig = new Map(), q = [];
+  for (const [x, z] of seeds) { const k = x + ',' + z; if (prev.has(k)) continue; prev.set(k, null); steps.set(k, 0); orig.set(k, [x, z]); q.push([x, z]); }
   for (let h = 0; h < q.length; h++) {
-    const [x, z] = q[h], key = x + ',' + z, g = goal.get(key);
-    if (g) { const pts = []; for (let c = key; c; c = prev.get(c)) pts.push(c.split(',').map(Number)); pts.push([sx, sz]); pts.reverse(); return { pts, ...g, steps: pts.length - 2 }; }
-    if (dist(x, z, sx, sz) >= R) continue;
-    for (const [dx, dz] of DIRS) { const n = (x + dx) + ',' + (z + dz); if (!prev.has(n) && can(x, z, dx, dz)) { prev.set(n, key); q.push([x + dx, z + dz]); } }
+    const [x, z] = q[h], key = x + ',' + z;
+    if (visit && visit(x, z, key, orig.get(key))) return { prev, steps, orig, end: key };
+    if (dist(x, z, cx, cz) >= R) continue;
+    for (const [dx, dz] of DIRS) { const n = (x + dx) + ',' + (z + dz); if (!prev.has(n) && G.can(x, z, dx, dz)) { prev.set(n, key); steps.set(n, steps.get(key) + 1); orig.set(n, orig.get(key)); q.push([x + dx, z + dz]); } }
   }
-  return null;
+  return { prev, steps, orig, end: null };
+}
+// Closest ticked monster, by walking, that will still be fighting you where you stand at the spot.
+function findRoute(sx, sz, wide, R = S.pathRange) {
+  const G = grid(); if (!G) return null;
+  const goal = new Map(); // tile -> spawns there or next to it (ducks swim, you hit them from the shore)
+  for (const k of sorted) if (shown(k)) for (const sp of k.pts) if (inLayer(sp[1]) && !badAfk(sp[3]) && dist(sp[0], sp[1], sx, sz) <= A(sp[3])[0] + 2)
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) { const key = (sp[0] + dx) + ',' + (sp[1] + dz); (goal.get(key) || goal.set(key, []).get(key)).push({ k, x: sp[0], z: sp[1], sp }); }
+  let hit = null;
+  const seeds = seedsFor(G, sx, sz, wide), water = waterFrom(G, seeds, sx, sz, R);
+  for (const k of sorted) if (shown(k)) for (const sp of k.pts) if (inLayer(sp[1]) && !badAfk(sp[3]) && /swim/.test(A(sp[3])[2]) && water.has(sp[0] + ',' + sp[1]))
+    for (const [x, z] of seeds) if (inReach(x, z, sp) && (!hit || dist(x, z, sp[0], sp[1]) < hit.d)) hit = { k, x: sp[0], z: sp[1], sp, d: dist(x, z, sp[0], sp[1]), seed: [x, z] };
+  const swim = hit && { pts: [[sx, sz], hit.seed, [hit.x, hit.z]], ...hit, steps: hit.d, swim: true }; hit = null; // a walker that is closer wins
+  const r = bfs(G, seeds, sx, sz, R, (x, z, key, seed) => (hit = goal.get(key)?.find(g => inReach(seed[0], seed[1], g.sp))));
+  if (!hit) return swim || null;
+  const pts = []; for (let c = r.end; c; c = r.prev.get(c)) pts.push(c.split(',').map(Number)); pts.push([sx, sz]); pts.reverse();
+  return swim && swim.steps <= pts.length - 2 ? swim : { pts, ...hit, steps: pts.length - 2 };
 }
 
 // ---------- AFK spots ----------
@@ -234,19 +285,33 @@ for (const [type, x, z] of SPAWNS.fish) {
   const p = places.find(p => p.type === type && dist(p.x, p.z, x, z) <= 8);
   if (p) { p.n++; p.pts.push([x, z]); } else places.push({ type, x, z, n: 1, pts: [[x, z]] });
 }
+// A monster counts for a place only if it can walk to you and keeps fighting where you stand to fish.
 function afk() {
-  const R = S.afkRange;
+  const G = grid(), R = S.afkRange;
+  if (!G) { $('afk').innerHTML = '<li><p>Loading the walking data…</p></li>'; return; }
+  const steps = n => n === 0 ? 'next to you' : n + ' steps';
   const rows = places.filter(p => inLayer(p.z)).map(p => {
+    const seeds = p.pts.flatMap(([x, z]) => seedsFor(G, x, z, true));
+    const w = p[S.layer + R] ||= { ...bfs(G, seeds, p.x, p.z, R + 12), water: waterFrom(G, seeds, p.x, p.z, R + 12) }; // walks from where you fish
     const near = []; let best = 1e9;
     for (const k of sorted) {
       if (!shown(k)) continue;
       let n = 0;
-      for (const [x, z] of k.pts) { const d = Math.min(...p.pts.map(f => dist(f[0], f[1], x, z))); if (d <= R && inLayer(z)) { n++; best = Math.min(best, d); } }
+      for (const sp of k.pts) {
+        if (!inLayer(sp[1]) || badAfk(sp[3]) || dist(sp[0], sp[1], p.x, p.z) > R + 12) continue;
+        let d = 1e9;
+        if (/swim/.test(A(sp[3])[2]) && w.water.has(sp[0] + ',' + sp[1])) for (const [k] of w.steps) { const [x, z] = k.split(',').map(Number); if (w.steps.get(k) === 0 && inReach(x, z, sp)) d = Math.min(d, dist(x, z, sp[0], sp[1])); }
+        for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+          const key = (sp[0] + dx) + ',' + (sp[1] + dz), st = w.steps.get(key);
+          if (st !== undefined && st < d && inReach(...w.orig.get(key), sp)) d = st;
+        }
+        if (d <= R) { n++; best = Math.min(best, d); }
+      }
       if (n) near.push(`${n}× ${k.name} ${k.level}`);
     }
     return { p, near, best };
   }).filter(r => r.near.length).sort((a, b) => a.best - b.best);
-  $('afk').innerHTML = rows.length ? rows.map(r => `<li><button data-i="${places.indexOf(r.p)}"><b>${esc(r.p.type)}</b> near ${esc(town(r.p.x, r.p.z))} <small>· ${r.best} tiles</small><br><small>${esc(r.near.join(', '))}</small></button></li>`).join('')
+  $('afk').innerHTML = rows.length ? rows.map(r => `<li><button data-i="${places.indexOf(r.p)}"><b>${esc(r.p.type)}</b> near ${esc(town(r.p.x, r.p.z))} <small>· ${steps(r.best)}</small><br><small>${esc(r.near.join(', '))}</small></button></li>`).join('')
     : '<li><p>None with the ticked monsters. Tick more in Monsters, raise the max level or the distance.</p></li>';
 }
 $('afk').addEventListener('click', e => {
@@ -264,7 +329,7 @@ function list() {
     const n = k.pts.filter(p => inLayer(p[1])).length;
     if (!n) return '';
     const head = k.level !== last ? `<li><h2><span>Level ${k.level}</span></h2></li>` : ''; last = k.level;
-    return head + `<li><label><input type="checkbox" data-k="${esc(k.key)}"${on.has(k.key) ? ' checked' : ''}><i style="background:${k.col}"></i><span>${esc(k.name)}</span><small>${n}</small></label></li>`;
+    return head + `<li><label><input type="checkbox" data-k="${esc(k.key)}"${on.has(k.key) ? ' checked' : ''}><i style="background:${k.col}"></i><span>${esc(k.name)} ${k.bad ? '<small class="no">· no AFK</small>' : `<small title="${esc(afkNote(k.a).join(' '))}">· follows ${k.a[0]}</small>`}</span><small>${n}</small></label></li>`;
   }).join('') || '<li><p>No monster with that name up to this level.</p></li>';
 }
 const redo = () => { save(); afk(); draw(); };
@@ -358,11 +423,12 @@ function draw() {
   const cell = S.group ? 26 * k / s : 1;
   const groups = (pts) => {
     const g = new Map();
-    for (const [x, z, plane] of pts) {
+    for (const pt of pts) {
+      const [x, z, plane] = pt;
       if (!inLayer(z)) continue;
       const key = Math.floor(x / cell) + ',' + Math.floor(z / cell);
-      const e = g.get(key) || g.set(key, { x: 0, z: 0, n: 0, up: 0, p: [x, z] }).get(key); // p = one real tile of the group
-      e.x += x; e.z += z; e.n++; e.up ||= plane;
+      const e = g.get(key) || g.set(key, { x: 0, z: 0, n: 0, up: 0, p: [x, z], m: [] }).get(key); // p = one real tile of the group, m = all of them
+      e.m.push(pt); e.x += x; e.z += z; e.n++; e.up ||= plane;
     }
     return [...g.values()].map(e => ({ ...e, x: e.x / e.n, z: e.z / e.n }));
   };
@@ -379,7 +445,7 @@ function draw() {
     const rad = 7 * k;
     ctx.beginPath(); ctx.arc(px, py, rad, 0, 7); ctx.fillStyle = m.col; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = e.up ? '#fff' : '#111'; ctx.stroke();
     count(e.n, px, py, rad);
-    hits.push({ px, py, rad: rad + 4, kind: m.key, text: `${e.n > 1 ? e.n + '× ' : ''}${m.name} (level ${m.level})${e.up ? ', upstairs' : ''}` });
+    hits.push({ px, py, rad: rad + 4, kind: m.key, area: e.m.filter(p => !badAfk(p[3])), text: `${e.n > 1 ? e.n + '× ' : ''}${m.name} (level ${m.level})${e.up ? ', upstairs' : ''}` });
   };
   // Icons are drawn at medium size and scaled, so S/M/L keep the same shape.
   const icon = (px, py, paint) => { ctx.save(); ctx.translate(px, py); ctx.scale(k, k); paint(); ctx.restore(); };
@@ -418,6 +484,18 @@ function draw() {
   for (const name of resOn) { const i = resIndex(name); faint(focus?.res === name); if (i >= 0) for (const e of groups(resPts[i])) resIcon(e, name); }
   if (S.fish) for (const type in FISH) { faint(focus?.fish === type); for (const e of groups(SPAWNS.fish.filter(f => f[0] === type).map(([, x, z]) => [x, z, 0]))) fishIcon(e, type); } // on top: they are what you look for
   ctx.globalAlpha = 1;
+  if (focus?.area?.length) { // where a tapped monster keeps fighting you: reach tiles around each spawn, corners cut like the server
+    ctx.save(); ctx.beginPath();
+    for (const sp of focus.area) {
+      const r = A(sp[3])[0], [cx, cy] = toScreen(sp[0], sp[1]), a = r * s, b = s / 2, c = s; // c: the cut corner tile
+      ctx.moveTo(cx - a - b + c, cy - a - b); ctx.lineTo(cx + a + b - c, cy - a - b); ctx.lineTo(cx + a + b - c, cy - a - b + c); ctx.lineTo(cx + a + b, cy - a - b + c);
+      ctx.lineTo(cx + a + b, cy + a + b - c); ctx.lineTo(cx + a + b - c, cy + a + b - c); ctx.lineTo(cx + a + b - c, cy + a + b); ctx.lineTo(cx - a - b + c, cy + a + b);
+      ctx.lineTo(cx - a - b + c, cy + a + b - c); ctx.lineTo(cx - a - b, cy + a + b - c); ctx.lineTo(cx - a - b, cy - a - b + c); ctx.lineTo(cx - a - b + c, cy - a - b + c); ctx.closePath();
+    }
+    ctx.fillStyle = 'rgba(255,216,74,.16)'; ctx.fill();
+    ctx.lineWidth = 2; ctx.setLineDash([6, 5]); ctx.strokeStyle = 'rgba(255,216,74,.9)'; ctx.stroke();
+    ctx.restore();
+  }
   if (route) { // dashed yellow walk path with a ring on the monster
     const P = route.pts.map(([x, z]) => toScreen(x, z));
     ctx.save(); ctx.lineJoin = ctx.lineCap = 'round'; ctx.beginPath(); P.forEach(([px, py], i) => i ? ctx.lineTo(px, py) : ctx.moveTo(px, py));
@@ -477,7 +555,7 @@ function info(x, z, px, py) {
   const h = hitAt(px, py);
   if (!h && focus) { unfocus(); return; } // tapping off a focused marker: back to the normal map
   route = h?.spot ? findRoute(...h.spot, h.wide) : null;
-  focus = h ? { kind: h.kind || route?.k.key, res: h.res, fish: h.fish } : null;
+  focus = h ? { kind: h.kind || route?.k.key, res: h.res, fish: h.fish, area: h.area || (route ? [route.sp] : null) } : null;
   if (route) { // zoom out until the whole path fits, keeping the tapped spot where it is if it already fits
     const xs = route.pts.map(p => p[0]), zs = route.pts.map(p => p[1]);
     const w = Math.max(...xs) - Math.min(...xs) + 6, d = Math.max(...zs) - Math.min(...zs) + 6;
@@ -485,8 +563,9 @@ function info(x, z, px, py) {
     const out = route.pts.some(([x, z]) => { const [a, b] = toScreen(x, z); return a < 20 || b < 20 || a > r.width - 20 || b > r.height - 20; });
     if (out) { centre((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...zs) + Math.max(...zs)) / 2, Math.min(s, fitS)); [px, py] = toScreen(...h.spot); save(); }
   }
-  const way = !h?.spot ? '' : route ? `<div class="route">Closest ticked monster: <b>${esc(route.k.name)} (level ${route.k.level})</b>, ${route.steps < 2 ? 'right next to the spot' : route.steps + ' steps away. Follow the yellow path'}.</div>`
-    : walk[S.layer] ? `<div class="route">No ticked monster you can walk to within ${S.pathRange} tiles. Tick more monsters, raise the max level or the path distance in Settings.</div>` : '';
+  const tapped = h?.kind && !h.spot ? kinds.get(h.kind) : null;
+  const way = tapped ? `<div class="afk">${afkNote(tapped.a).map(esc).join('<br>')}${tapped.bad ? '' : '<br>The yellow square is where it keeps fighting you.'}</div>` : !h?.spot ? '' : route ? `<div class="route">Closest ticked monster that keeps fighting here: <b>${esc(route.k.name)} (level ${route.k.level})</b>, ${route.swim ? `swims to you, ${route.steps} tiles from where you stand` : route.steps < 2 ? 'right next to the spot' : route.steps + ' steps away. Follow the yellow path'}.<br><small>${afkNote(A(route.sp[3]), true).map(esc).join(' ')}</small></div>`
+    : walk[S.layer] ? `<div class="route">No ticked monster within ${S.pathRange} tiles that can walk here and keeps fighting while you stand here. Tick more monsters, raise the max level or the path distance in Settings.</div>` : '';
   draw();
   tip.innerHTML = (h ? `<div class="hit">${esc(h.text)}</div>` + way : '') + `<b>${x}, ${z}</b>${S.layer === 'surface' ? ' · near ' + esc(town(x, z)) : ''}<br>` + (lines.length ? lines.join('<br>') : 'Nothing ticked within 8 tiles.') +
     (S.layer === 'surface' ? `<br><a href="https://tools.losthq.rs/map/?markers=${coord}&zoom=4" target="_blank" rel="noopener">Open in the LostHQ map</a>` : '');
