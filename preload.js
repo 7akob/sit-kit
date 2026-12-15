@@ -35,6 +35,7 @@ contextBridge.exposeInMainWorld('kit', {
     notify: call('notify'),
     confirm: call('confirm'),
     openLink: call('open-link'),
+    openSpawnMap: call('open-spawn-map'),
     onAfk: on('afk'),
     onBeep: on('beep'),
     onScreenshot: on('screenshot'),

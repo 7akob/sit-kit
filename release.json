@@ -12,5 +12,6 @@
     "diary": { "tested": true, "check": "Days list play time/XP/screenshots, note saves; Rival loads." },
     "gallery": { "tested": true, "check": "Screenshots show and open." },
     "quests": { "tested": true, "check": "Ticks stay after restart, Hide done works." },
+    "spawns": { "tested": false, "check": "Map opens, Lumbridge rats show, an AFK fishing spot click jumps there; a spot you know matches the game." },
     "links": { "tested": true, "check": "Every link opens the right page." }
 }

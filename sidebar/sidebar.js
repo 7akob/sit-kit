@@ -333,6 +333,7 @@ function renderQuests() {
     ]));
 }
 $('q-hide').onchange = renderQuests;
+$('spawns-open').onclick = () => kit.openSpawnMap();
 $('q-guides').onclick = () => kit.openLink('https://2004.losthq.rs/?p=questguides');
 
 // ---------- links ----------

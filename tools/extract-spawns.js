@@ -1,0 +1,82 @@
+// Monster spawns, fishing spots and a terrain picture, for the spawn map page (app/spawn-map/index.html).
+// Usage: git clone --depth 1 https://github.com/LostCityRS/Content <dir>; node tools/extract-spawns.js <dir> [maxLevel]
+// Map files maps/mX_Z.jm2: "==== MAP ====" lines "plane x z: h30 o22 u48" (oN/uN = flo id N-1),
+// "==== NPC ====" lines "plane x z: npcId" (npc id -> debug name in pack/npc.pack). World x = X*64+x, z = Z*64+z.
+const fs = require('fs');
+const path = require('path');
+const zlib = require('zlib');
+const { load } = require('./content');
+
+const dir = process.argv[2], maxLevel = Number(process.argv[3] || 20);
+const C = load(dir);
+const pack = (f) => Object.fromEntries(fs.readFileSync(path.join(dir, 'pack', f), 'utf8').split(/\r?\n/).filter(Boolean).map(l => l.split('=')).map(([i, n]) => [i, n]));
+const npcIds = pack('npc.pack'), floIds = pack('flo.pack');
+
+// Floor colours; textured floors have none, so pick one by texture.
+const TEX = { water: 0x3a5f8f, gungywater: 0x4a6a3a, lava: 0xc04010, planks: 0x7a5a30, marble: 0xd0d0d0, pebblefloor: 0x808070, fountain: 0x3a5f8f };
+const floColour = {};
+for (const [id, name] of Object.entries(floIds)) {
+    const b = C.blocks.get('flo:' + name);
+    const tex = b && C.get(b, 'texture'), col = b && C.get(b, 'colour');
+    floColour[id] = tex ? (TEX[tex] ?? 0x6a6a6a) : col ? parseInt(col, 16) : null;
+}
+if (!Object.values(floColour).some(v => v != null)) throw new Error('no floor colours read: is .flo in content.js?');
+
+const spawns = [], fish = [], tiles = []; // tiles: [worldX, worldZ, rgb]
+for (const f of fs.readdirSync(path.join(dir, 'maps')).filter(n => /^m\d+_\d+\.jm2$/.test(n))) {
+    const [, mx, mz] = /m(\d+)_(\d+)/.exec(f).map(Number);
+    let section = '';
+    for (const line of fs.readFileSync(path.join(dir, 'maps', f), 'utf8').split(/\r?\n/)) {
+        const head = /^==== (\w+) ====/.exec(line);
+        if (head) { section = head[1]; continue; }
+        const m = /^(\d+) (\d+) (\d+): (.*)$/.exec(line);
+        if (!m) continue;
+        const [plane, x, z] = [+m[1], mx * 64 + +m[2], mz * 64 + +m[3]];
+        if (section === 'MAP' && plane === 0) {
+            const o = /\bo(\d+)/.exec(m[4]), u = /\bu(\d+)/.exec(m[4]);
+            const rgb = (o && floColour[o[1] - 1]) ?? (u && floColour[u[1] - 1]);
+            if (rgb != null && rgb !== 0xff00ff) tiles.push([x, z, rgb]); // magenta = the game's "draw nothing" floor
+        }
+        if (section === 'NPC') {
+            const b = C.blocks.get('npc:' + npcIds[m[4].trim()]);
+            if (b && C.get(b, 'name') === 'Fishing spot') { // op1..op5 like "Net/Bait"; "Fish" = quest-only spots
+                const ops = [1, 2, 3, 4, 5].map(i => C.get(b, 'op' + i)).filter(o => o && o !== 'hidden');
+                if (ops[0] !== 'Fish') fish.push([ops.join('/'), x, z]);
+                continue;
+            }
+            const level = Number(b && C.get(b, 'vislevel') || 0);
+            if (!b || !/^attack$/i.test(C.get(b, 'op2') || '') || !(level >= 1) || level > maxLevel) continue;
+            spawns.push([C.get(b, 'name'), level, x, z, plane]);
+        }
+    }
+}
+
+// Two pictures: mainland surface (z 2752-4159; the odd test squares further north are left out) and underground (z >= 6400, shifted up), same x range.
+function png(w, h, px) {
+    const raw = Buffer.alloc((w * 3 + 1) * h);
+    for (let y = 0; y < h; y++) px.copy(raw, y * (w * 3 + 1) + 1, y * w * 3, (y + 1) * w * 3);
+    const chunk = (type, data) => {
+        const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
+        const td = Buffer.concat([Buffer.from(type), data]), crc = Buffer.alloc(4); crc.writeUInt32BE(zlib.crc32(td));
+        return Buffer.concat([len, td, crc]);
+    };
+    const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+    return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
+}
+const layers = {};
+for (const [name, test, shift] of [['surface', z => z >= 2752 && z < 4160, 0], ['under', z => z >= 6400, 6400]]) {
+    const t = tiles.filter(([, z]) => test(z));
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; // no spread: a million tiles overflow the stack
+    for (const [x, z] of t) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    const w = x1 - x0 + 1, h = z1 - z0 + 1, px = Buffer.alloc(w * h * 3); // unknown tiles stay black
+    for (const [x, z, rgb] of t) { const i = ((z1 - z) * w + (x - x0)) * 3; px[i] = rgb >> 16; px[i + 1] = rgb >> 8 & 255; px[i + 2] = rgb & 255; } // north up
+    layers[name] = { x0, z1, w, h, shift, img: 'data:image/png;base64,' + png(w, h, px).toString('base64') };
+}
+const labels = fs.readFileSync(path.join(dir, 'maps', 'labels.txt'), 'utf8').split(/\r?\n/)
+    .map(l => /^=([^,]+),(\d+),(\d+),(\d)/.exec(l)).filter(Boolean).filter(m => m[4] === '1').map(m => [m[1], +m[2], +m[3]]);
+
+console.assert(spawns.some(s => s[0] === 'Rat' && s[1] === 1), 'expected level 1 rats');
+console.assert(fish.some(f => f[0] === 'Lure/Bait'), 'expected fly fishing spots');
+const out = process.argv[4] || path.join(__dirname, '..', 'spawn-map', 'data.js');
+fs.writeFileSync(out, `// Made by app/tools/extract-spawns.js from github.com/LostCityRS/Content (MIT). Do not edit by hand.\nconst SPAWNS=${JSON.stringify({ layers, labels, spawns, fish })};\n`);
+console.log(spawns.length, 'spawns,', new Set(spawns.map(s => s[0] + s[1])).size, 'kinds ->', out);

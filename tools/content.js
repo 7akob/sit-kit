@@ -15,7 +15,7 @@ function load(dir) {
             if (f.isDirectory()) { if (!/^_(unpack|test)$/.test(rel)) walk(p); continue; }
             const ext = f.name.split('.').pop();
             if (ext === 'rs2') { scripts.push({ file: rel, text: fs.readFileSync(p, 'utf8') }); continue; }
-            if (!/^(obj|dbrow|struct|loc|npc|inv|enum)$/.test(ext)) continue;
+            if (!/^(obj|dbrow|struct|loc|npc|inv|enum|flo)$/.test(ext)) continue;
             let cur = null;
             for (const raw of fs.readFileSync(p, 'utf8').split(/\r?\n/)) {
                 const comment = /\/\/(.*)$/.exec(raw)?.[1]?.trim();

@@ -404,6 +404,11 @@ function handle() {
     ipcMain.handle('open-screenshots', () => { fs.mkdirSync(SCREENSHOT_DIR(), { recursive: true }); return shell.openPath(SCREENSHOT_DIR()); });
     ipcMain.handle('notify', (_e, title, body) => notify(String(title), String(body)));
     ipcMain.handle('confirm', (_e, message) => dialog.showMessageBoxSync(win, { type: 'question', buttons: ['Yes', 'No'], defaultId: 0, cancelId: 1, message: String(message) }) === 0);
+    ipcMain.handle('open-spawn-map', () => {
+        const w = new BrowserWindow({ width: 1200, height: 800, autoHideMenuBar: true, backgroundColor: '#1b1812', title: 'Spawn map', webPreferences: { sandbox: true, contextIsolation: true } });
+        w.webContents.setWindowOpenHandler(({ url: u }) => { openExternal(u); return { action: 'deny' }; }); // LostHQ map links
+        w.loadFile(path.join(__dirname, 'spawn-map', 'index.html'));
+    });
     ipcMain.handle('open-link', (_e, url) => {
         if (!/^https:\/\//.test(url)) throw new Error('only https links');
         const w = new BrowserWindow({ width: 1000, height: 760, autoHideMenuBar: true, backgroundColor: '#1e1e1e', webPreferences: { sandbox: true, contextIsolation: true } });
@@ -456,6 +461,13 @@ async function selftest() {
     checks.quests = await side(`$('q-count').textContent + ' ' + [...document.querySelectorAll('label.quest.done')].map(l => l.textContent).join(', ')`);
     await shot('quests.png');
     checks.quickShot = await side(`typeof $('quick-shot').onclick`);
+    // Spawn map: opens in its own window with data, AFK fishing list filled.
+    const before = new Set(BrowserWindow.getAllWindows());
+    await side(`openPanel('spawns'); $('spawns-open').click();`);
+    await wait(3000);
+    const mapWin = BrowserWindow.getAllWindows().find(w => !before.has(w));
+    checks.spawnMap = mapWin ? await mapWin.webContents.executeJavaScript(`SPAWNS.spawns.length + ' spawns, ' + SPAWNS.fish.length + ' fish, afk: ' + document.querySelector('#afk li')?.innerText.replace(/\\s+/g, ' ')`) : 'no window';
+    if (mapWin) { await shot('spawn-map.png', mapWin); mapWin.close(); }
     // Lookup: an item (with shops, drops, live prices), a monster, an anagram clue, a spell.
     const lookup = async (tab, q, pick, name) => {
         await side(`openPanel('lookup'); lookupTab('${tab}'); $('lk-q').value = ${JSON.stringify(q)}; lookupSearch(); [...document.querySelectorAll('#lk-results li')].find(li => li.textContent.startsWith(${JSON.stringify(pick)}))?.click();`);
