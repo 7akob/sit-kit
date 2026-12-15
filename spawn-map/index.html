@@ -25,13 +25,14 @@ ul{list-style:none;margin:0;padding:0 8px 8px}
 li label,li button{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:6px;cursor:pointer;min-height:36px;width:100%;border:0;background:none;text-align:left;font-size:14px}
 li label:hover,li button:hover{background:var(--bg)}
 li i{width:12px;height:12px;border-radius:50%;flex:none;border:2px solid #000}
-li i.f{border-radius:2px;background:var(--fish)}
+li i.f{background:#1565c0;border-color:#fff}
 li span{flex:1}small{color:var(--mute)}
 #afk li button{display:block}
 main{position:relative;overflow:hidden;background:#0d0d0d;touch-action:none;cursor:grab}
 canvas{display:block;width:100%;height:100%}
 #tip{position:absolute;max-width:290px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:14px;display:none;box-shadow:0 6px 20px #0006;cursor:auto}
-#tip a{color:var(--acc)}
+#tip a{color:var(--acc)}#tip .hit{font-weight:600;font-size:15px;margin-bottom:4px}
+#hover{position:absolute;pointer-events:none;background:#111d;color:#fff;font-size:13px;font-weight:600;padding:4px 8px;border-radius:6px;white-space:nowrap;display:none}
 #zoom{position:absolute;right:12px;bottom:12px;display:flex;flex-direction:column;gap:6px}
 #zoom button{width:44px;height:44px;font-size:22px;padding:0}
 @media(max-width:700px){body{grid-template-columns:1fr;grid-template-rows:45dvh minmax(0,1fr)}aside{border-right:0;border-bottom:1px solid var(--line);order:2}main{order:1}h1{font-size:24px;margin-top:10px}}
@@ -57,6 +58,7 @@ canvas{display:block;width:100%;height:100%}
 <main id="map">
   <canvas id="cv" aria-label="Map with spawn points"></canvas>
   <div id="tip" role="status"></div>
+  <div id="hover" aria-hidden="true"></div>
   <div id="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div>
 </main>
 <script src="data.js"></script>
@@ -64,7 +66,7 @@ canvas{display:block;width:100%;height:100%}
 {
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-const cv = $('cv'), ctx = cv.getContext('2d'), map = $('map'), tip = $('tip');
+const cv = $('cv'), ctx = cv.getContext('2d'), map = $('map'), tip = $('tip'), hover = $('hover');
 const imgs = {};
 for (const k in SPAWNS.layers) { imgs[k] = new Image(); imgs[k].onload = draw; imgs[k].src = SPAWNS.layers[k].img; }
 
@@ -141,11 +143,13 @@ let s = 1, ox = 0, oy = 0;
 function fit() {
   const L = SPAWNS.layers[layer], r = map.getBoundingClientRect();
   s = Math.min(r.width / L.w, r.height / L.h); ox = (r.width - L.w * s) / 2; oy = (r.height - L.h * s) / 2;
-  if (layer === 'surface') { s *= 2.2; ox = r.width / 2 - (3222 - L.x0) * s; oy = r.height / 2 - (L.z1 - 3220) * s; } // start around Lumbridge/Draynor
+  if (layer === 'surface') { s = Math.max(s * 2.2, 1.4); ox = r.width / 2 - (3222 - L.x0) * s; oy = r.height / 2 - (L.z1 - 3220) * s; } // start around Lumbridge/Draynor
 }
 const toScreen = (x, z) => { const L = SPAWNS.layers[layer]; return [ox + (x - L.x0 + .5) * s, oy + (L.z1 - z + .5) * s]; };
 const toTile = (px, py) => { const L = SPAWNS.layers[layer]; return [Math.floor((px - ox) / s) + L.x0, L.z1 - Math.floor((py - oy) / s)]; };
 
+let hits = []; // markers drawn last frame, for hover and tap: { px, py, rad, text }
+const hitAt = (px, py) => hits.reduce((b, h) => { const d = Math.hypot(h.px - px, h.py - py); return d <= h.rad && (!b || d < b.d) ? { ...h, d } : b; }, null);
 function draw() {
   const r = map.getBoundingClientRect(), dpr = devicePixelRatio || 1, L = SPAWNS.layers[layer];
   cv.width = r.width * dpr; cv.height = r.height * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -166,16 +170,34 @@ function draw() {
     }
     return [...g.values()].map(e => ({ ...e, x: e.x / e.n, z: e.z / e.n }));
   };
-  const marker = (e, fill, square) => {
+  hits = [];
+  const count = (n, px, py, rad) => { // small number badge on the top right
+    if (n < 2) return;
+    const bx = px + rad * .8, by = py - rad * .8, t = String(n);
+    ctx.font = '700 10px Inter,sans-serif'; const w = Math.max(14, ctx.measureText(t).width + 6);
+    ctx.beginPath(); ctx.roundRect(bx - w / 2, by - 7, w, 14, 7); ctx.fillStyle = '#111'; ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(t, bx, by + .5);
+  };
+  const monster = (e, k) => {
     const [px, py] = toScreen(e.x, e.z); if (!vis(px, py)) return;
-    const rad = Math.min(13, 6 + Math.sqrt(e.n) * 1.6);
-    ctx.beginPath(); square ? ctx.rect(px - rad, py - rad, rad * 2, rad * 2) : ctx.arc(px, py, rad, 0, 7);
-    ctx.fillStyle = fill; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = e.up ? '#fff' : '#111'; ctx.stroke();
-    if (e.n > 1) { ctx.fillStyle = '#111'; ctx.font = `700 ${rad > 9 ? 11 : 9}px Inter,sans-serif`; ctx.fillText(e.n, px, py + 0.5); }
+    const rad = 7;
+    ctx.beginPath(); ctx.arc(px, py, rad, 0, 7); ctx.fillStyle = k.col; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = e.up ? '#fff' : '#111'; ctx.stroke();
+    count(e.n, px, py, rad);
+    hits.push({ px, py, rad: rad + 4, text: `${e.n > 1 ? e.n + '× ' : ''}${k.name} (level ${k.level})${e.up ? ', upstairs' : ''}` });
+  };
+  const fishIcon = (e, type) => { // blue badge with a white fish
+    const [px, py] = toScreen(e.x, e.z); if (!vis(px, py)) return;
+    const rad = 10;
+    ctx.beginPath(); ctx.arc(px, py, rad, 0, 7); ctx.fillStyle = '#1565c0'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.ellipse(px - 1.5, py, 5, 3.2, 0, 0, 7); ctx.fill(); // body
+    ctx.beginPath(); ctx.moveTo(px + 2.5, py); ctx.lineTo(px + 7, py - 3.5); ctx.lineTo(px + 7, py + 3.5); ctx.closePath(); ctx.fill(); // tail
+    ctx.beginPath(); ctx.arc(px - 4, py - .8, .9, 0, 7); ctx.fillStyle = '#1565c0'; ctx.fill(); // eye
+    count(e.n, px, py, rad);
+    hits.push({ px, py, rad: rad + 3, text: `${e.n > 1 ? e.n + '× ' : ''}Fishing spot: ${FISH[type] || type}` });
   };
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  if ($('fishon').checked) for (const e of groups(SPAWNS.fish.map(([, x, z]) => [x, z, 0]))) marker(e, '#38b6ff', true);
-  for (const k of sorted) if (shown(k)) for (const e of groups(k.pts)) marker(e, k.col);
+  for (const k of sorted) if (shown(k)) for (const e of groups(k.pts)) monster(e, k);
+  if ($('fishon').checked) for (const type in FISH) for (const e of groups(SPAWNS.fish.filter(f => f[0] === type).map(([, x, z]) => [x, z, 0]))) fishIcon(e, type); // on top: they are what you look for
   if (layer === 'surface' && s > .5) { // town names last, so markers never hide them
     ctx.font = `700 ${Math.round(Math.min(17, 10 + s * 1.5))}px Inter,sans-serif`; ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.fillStyle = '#fff';
     for (const [n, x, z] of SPAWNS.labels) { const [px, py] = toScreen(x, z); if (!vis(px, py)) continue; const t = n.replace(/\//g, ' '); ctx.strokeText(t, px, py); ctx.fillText(t, px, py); }
@@ -188,7 +210,14 @@ function zoomAt(f, px, py) { const old = s; s = Math.max(.2, Math.min(24, s * f)
 map.addEventListener('wheel', e => { e.preventDefault(); const r = map.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.25 : .8, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
 cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; pinch = 0; });
 cv.addEventListener('pointermove', e => {
-  if (!ptrs.has(e.pointerId)) return;
+  if (!ptrs.has(e.pointerId)) {
+    if (e.pointerType !== 'mouse') return;
+    const r = map.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, h = hitAt(px, py);
+    hover.style.display = h ? 'block' : 'none'; cv.style.cursor = h ? 'pointer' : '';
+    if (h) { hover.textContent = h.text; hover.style.left = Math.min(px + 14, r.width - hover.offsetWidth - 6) + 'px'; hover.style.top = Math.max(6, py - 34) + 'px'; }
+    return;
+  }
+  hover.style.display = 'none';
   const [lx, ly] = ptrs.get(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
   if (ptrs.size === 2) {
     const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), r = map.getBoundingClientRect();
@@ -200,6 +229,7 @@ cv.addEventListener('pointermove', e => {
 const up = e => { ptrs.delete(e.pointerId); pinch = 0; };
 cv.addEventListener('pointerup', e => { up(e); if (moved < 6) { const r = map.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top; info(...toTile(px, py), px, py); } });
 cv.addEventListener('pointercancel', up);
+cv.addEventListener('pointerleave', () => { hover.style.display = 'none'; });
 $('zin').addEventListener('click', () => { const r = map.getBoundingClientRect(); zoomAt(1.5, r.width / 2, r.height / 2); });
 $('zout').addEventListener('click', () => { const r = map.getBoundingClientRect(); zoomAt(1 / 1.5, r.width / 2, r.height / 2); });
 
@@ -214,7 +244,8 @@ function info(x, z, px, py) {
     if (n) lines.push(`${n}× ${esc(k.name)} (lvl ${k.level})`);
   }
   const coord = `0_${x >> 6}_${z >> 6}_${x & 63}_${z & 63}`;
-  tip.innerHTML = `<b>${x}, ${z}</b>${layer === 'surface' ? ' · near ' + esc(town(x, z)) : ''}<br>` + (lines.length ? lines.join('<br>') : 'Nothing ticked within 8 tiles.') +
+  const h = hitAt(px, py);
+  tip.innerHTML = (h ? `<div class="hit">${esc(h.text)}</div>` : '') + `<b>${x}, ${z}</b>${layer === 'surface' ? ' · near ' + esc(town(x, z)) : ''}<br>` + (lines.length ? lines.join('<br>') : 'Nothing ticked within 8 tiles.') +
     (layer === 'surface' ? `<br><a href="https://tools.losthq.rs/map/?markers=${coord}&zoom=4" target="_blank" rel="noopener">Open in the LostHQ map</a>` : '');
   tip.style.display = 'block';
   tip.style.left = Math.max(8, Math.min(px + 12, r.width - tip.offsetWidth - 8)) + 'px';
