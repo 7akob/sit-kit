@@ -37,6 +37,20 @@ for (const [id, name] of Object.entries(floIds)) {
 }
 if (!Object.values(floColour).some(v => v != null)) throw new Error('no floor colours read: is .flo in content.js?');
 
+const blocked = [], unblock = [], walls = []; // walk grid input: blocked tiles, bridge tiles, [x, z, edgeBits]
+// Objects: scenery (shape 10/11) blocks its tiles unless blockwalk=no; walls (shape 0, 2) block tile edges, a diagonal
+// wall (9) the whole tile. Doors and gates (op1 Open/Close) count as open. Edge bits: N=2 E=4 S=8 W=16.
+const WALL_EDGES = { 0: [16, 2, 4, 8], 2: [16 | 2, 2 | 4, 4 | 8, 8 | 16] }; // [shape][rotation]
+function block(x, z, id, shape, rot) {
+    const b = C.blocks.get('loc:' + locIds[id]);
+    if (!b || C.get(b, 'blockwalk') === 'no' || /^(Open|Close)$/.test(C.get(b, 'op1') || '')) return;
+    if (shape === 10 || shape === 11) {
+        let w = Number(C.get(b, 'width') || 1), l = Number(C.get(b, 'length') || 1);
+        if (rot & 1) [w, l] = [l, w];
+        for (let dx = 0; dx < w; dx++) for (let dz = 0; dz < l; dz++) blocked.push([x + dx, z + dz]);
+    } else if (shape === 9) blocked.push([x, z]);
+    else if (WALL_EDGES[shape]) walls.push([x, z, WALL_EDGES[shape][rot & 3]]);
+}
 const spawns = [], fish = [], res = [], tiles = []; // tiles: [worldX, worldZ, rgb, isOverlay]
 for (const f of fs.readdirSync(path.join(dir, 'maps')).filter(n => /^m\d+_\d+\.jm2$/.test(n))) {
     const [, mx, mz] = /m(\d+)_(\d+)/.exec(f).map(Number);
@@ -47,6 +61,11 @@ for (const f of fs.readdirSync(path.join(dir, 'maps')).filter(n => /^m\d+_\d+\.j
         const m = /^(\d+) (\d+) (\d+): (.*)$/.exec(line);
         if (!m) continue;
         const [plane, x, z] = [+m[1], mx * 64 + +m[2], mz * 64 + +m[3]];
+        // Walk grid. Tile flag f1 = can't walk (water, cliffs); f2 on plane 1 = bridge, walk on it instead.
+        const flag = section === 'MAP' ? Number(/\bf(\d+)/.exec(m[4])?.[1] || 0) : 0;
+        if (section === 'MAP' && plane === 0 && flag & 1) blocked.push([x, z]);
+        if (section === 'MAP' && plane === 1 && flag & 2) unblock.push([x, z]);
+        if (section === 'LOC' && plane === 0) block(x, z, ...m[4].split(' ').map(Number));
         if (section === 'MAP' && plane === 0) {
             const o = /\bo(\d+)/.exec(m[4]), u = /\bu(\d+)/.exec(m[4]);
             const oc = o && floColour[o[1] - 1], uc = u && floColour[u[1] - 1];
@@ -69,18 +88,18 @@ for (const f of fs.readdirSync(path.join(dir, 'maps')).filter(n => /^m\d+_\d+\.j
 }
 
 // Two pictures: mainland surface (z 2752-4159; the odd test squares further north are left out) and underground (z >= 6400, shifted up), same x range.
-function png(w, h, px) {
-    const raw = Buffer.alloc((w * 3 + 1) * h);
+function png(w, h, px, ch = 3) {
+    const raw = Buffer.alloc((w * ch + 1) * h);
     for (let y = 0; y < h; y++) { // filter 2 ("Up": each byte minus the one above) keeps smooth ground small
-        const o = y * (w * 3 + 1); raw[o] = 2;
-        for (let i = 0; i < w * 3; i++) raw[o + 1 + i] = px[y * w * 3 + i] - (y ? px[(y - 1) * w * 3 + i] : 0);
+        const o = y * (w * ch + 1); raw[o] = 2;
+        for (let i = 0; i < w * ch; i++) raw[o + 1 + i] = px[y * w * ch + i] - (y ? px[(y - 1) * w * ch + i] : 0);
     }
     const chunk = (type, data) => {
         const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
         const td = Buffer.concat([Buffer.from(type), data]), crc = Buffer.alloc(4); crc.writeUInt32BE(zlib.crc32(td));
         return Buffer.concat([len, td, crc]);
     };
-    const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+    const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = ch === 3 ? 2 : 0;
     return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
 }
 const layers = {};
@@ -104,7 +123,18 @@ for (const [name, test, shift] of [['surface', z => z >= 2752 && z < 4160, 0], [
         const q = (v) => Math.round(v / n / 4) * 4; // rounded to 4 steps: invisible, but compresses far better
         px[i * 3] = q(r); px[i * 3 + 1] = q(g); px[i * 3 + 2] = q(b);
     }
-    layers[name] = { x0, z1, w, h, shift, img: 'data:image/png;base64,' + png(w, h, px).toString('base64') };
+    // Walk grid, same size: one grey byte per tile, bit 1 = blocked, 2/4/8/16 = wall on the N/E/S/W edge. No floor = blocked.
+    const walk = Buffer.alloc(w * h), at = (x, z) => x >= x0 && x <= x1 && z <= z1 && z > z1 - h ? (z1 - z) * w + (x - x0) : -1;
+    for (let i = 0; i < w * h; i++) if (grid[i] < 0) walk[i] = 1;
+    for (const [x, z] of blocked) { const i = at(x, z); if (i >= 0) walk[i] |= 1; }
+    for (const [x, z] of unblock) { const i = at(x, z); if (i >= 0) walk[i] &= ~1; }
+    const OPP = { 2: [0, 1, 8], 4: [1, 0, 16], 8: [0, -1, 2], 16: [-1, 0, 4] }; // edge -> neighbour dx, dz and its matching edge
+    for (const [x, z, bits] of walls) for (const e of [2, 4, 8, 16]) if (bits & e) {
+        const i = at(x, z), [dx, dz, o] = OPP[e], j = at(x + dx, z + dz);
+        if (i >= 0) walk[i] |= e; if (j >= 0) walk[j] |= o;
+    }
+    // walk is zlib bytes: the page unpacks them with DecompressionStream, exact (a PNG could get colour-corrected).
+    layers[name] = { x0, z1, w, h, shift, walk: zlib.deflateSync(walk, { level: 9 }).toString('base64'), img: 'data:image/png;base64,' + png(w, h, px).toString('base64') };
 }
 const labels = fs.readFileSync(path.join(dir, 'maps', 'labels.txt'), 'utf8').split(/\r?\n/)
     .map(l => /^=([^,]+),(\d+),(\d+),(\d)/.exec(l)).filter(Boolean).filter(m => m[4] === '1').map(m => [m[1], +m[2], +m[3]]);

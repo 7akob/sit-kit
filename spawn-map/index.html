@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>04scape spawn map</title>
-<meta name="claude:search" content="Interactive map of where low-level monsters and fishing spots are in 2004scape: rats, men, ducks, chickens, goblins and more up to level 20. Pick monsters and a max level, drag and zoom the map, click for exact tiles. Also trees and mining rocks with their levels. Lists AFK fishing spots that have weak monsters close by. Surface and underground layers.">
+<meta name="claude:search" content="Interactive map of where low-level monsters and fishing spots are in 2004scape: rats, men, ducks, chickens, goblins and more up to level 20. Pick monsters and a max level, drag and zoom the map, click for exact tiles. Also trees and mining rocks with their levels. Click a fishing spot, tree or rock for the walking path to the closest ticked monster. Lists AFK fishing spots that have weak monsters close by. Surface and underground layers.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -31,7 +31,7 @@ li span{flex:1}small{color:var(--mute)}
 main{position:relative;overflow:hidden;background:#0d0d0d;touch-action:none;cursor:grab}
 canvas{display:block;width:100%;height:100%}
 #tip{position:absolute;max-width:290px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:14px;display:none;box-shadow:0 6px 20px #0006;cursor:auto}
-#tip a{color:var(--acc)}#tip .hit{font-weight:600;font-size:15px;margin-bottom:4px}
+#tip a{color:var(--acc)}#tip .route{margin:2px 0 6px;padding:6px 8px;border-radius:6px;background:#ffd84a33;border-left:3px solid #ffd84a}#tip .hit{font-weight:600;font-size:15px;margin-bottom:4px}
 #hover{position:absolute;pointer-events:none;background:#111d;color:#fff;font-size:13px;font-weight:600;padding:4px 8px;border-radius:6px;white-space:nowrap;display:none}
 #zoom{position:absolute;right:12px;bottom:12px;display:flex;flex-direction:column;gap:6px}
 #zoom button{width:44px;height:44px;font-size:22px;padding:0}
@@ -41,7 +41,7 @@ canvas{display:block;width:100%;height:100%}
 <body>
 <aside>
   <h1>04scape spawn map</h1>
-  <p>Monsters up to level 20, fishing spots, trees and rocks, from the game's own map files (LostCityRS Content). Click the map for tiles and what is near.</p>
+  <p>Monsters up to level 20, fishing spots, trees and rocks, from the game's own map files (LostCityRS Content). Click the map for tiles and what is near. Click a fishing spot, tree or rock to get the walking path to the closest ticked monster.</p>
   <div class="ctl">
     <button id="surface" aria-pressed="true">Surface</button>
     <button id="under" aria-pressed="false">Underground</button>
@@ -70,6 +70,41 @@ const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'
 const cv = $('cv'), ctx = cv.getContext('2d'), map = $('map'), tip = $('tip'), hover = $('hover');
 const imgs = {};
 for (const k in SPAWNS.layers) { imgs[k] = new Image(); imgs[k].onload = draw; imgs[k].src = SPAWNS.layers[k].img; }
+// Walk grid per layer: one byte per tile, bit 1 = can't walk, 2/4/8/16 = wall on the N/E/S/W edge.
+const walk = {};
+for (const k in SPAWNS.layers) {
+  const bytes = Uint8Array.from(atob(SPAWNS.layers[k].walk), c => c.charCodeAt(0));
+  new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer().then(b => { walk[k] = new Uint8Array(b); }).catch(() => {});
+}
+let route = null; // { pts: [[x, z]], k, x, z, steps } from the last tapped skilling spot
+
+// Walk outward from a skilling spot (breadth first, 8 directions, walls and blocked tiles respected) until standing
+// next to a spawn of a ticked monster. Gives the closest one by walking, not as the crow flies.
+const DIRS = [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [1, -1], [-1, -1], [-1, 1]];
+function findRoute(sx, sz, wide, R = 100) { // wide: start from every free tile within 2 (a fishing spot in a river: both banks)
+  const W = walk[layer], L = SPAWNS.layers[layer]; if (!W) return null;
+  const idx = (x, z) => x < L.x0 || x >= L.x0 + L.w || z > L.z1 || z <= L.z1 - L.h ? -1 : (L.z1 - z) * L.w + (x - L.x0);
+  const free = (x, z) => { const i = idx(x, z); return i >= 0 && !(W[i] & 1); };
+  const step = (x, z, dx, dz) => { // one orthogonal step: no wall on either side of the shared edge
+    const i = idx(x, z), j = idx(x + dx, z + dz); if (i < 0 || j < 0 || W[j] & 1) return false;
+    const a = W[i], b = W[j];
+    return dz === 1 ? !(a & 2 || b & 8) : dz === -1 ? !(a & 8 || b & 2) : dx === 1 ? !(a & 4 || b & 16) : !(a & 16 || b & 4);
+  };
+  const can = (x, z, dx, dz) => dx && dz ? step(x, z, dx, 0) && step(x, z, 0, dz) && step(x + dx, z, 0, dz) && step(x, z + dz, dx, 0) : step(x, z, dx, dz);
+  const goal = new Map(); // tile -> spawn: the spawn tile and the 8 around it (ducks swim, you hit them from the shore)
+  for (const k of sorted) if (shown(k)) for (const [x, z] of k.pts) if (inLayer(z) && dist(x, z, sx, sz) <= R + 1)
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) { const key = (x + dx) + ',' + (z + dz); if (!goal.has(key)) goal.set(key, { k, x, z }); }
+  const prev = new Map(), q = [];
+  for (let d = 0; d <= 2 && (wide || !q.length); d++) for (let dx = -d; dx <= d; dx++) for (let dz = -d; dz <= d; dz++) // start next to the spot (trees, rocks and water can't be stood on)
+    if (dist(0, 0, dx, dz) === d && free(sx + dx, sz + dz)) { prev.set((sx + dx) + ',' + (sz + dz), null); q.push([sx + dx, sz + dz]); }
+  for (let h = 0; h < q.length; h++) {
+    const [x, z] = q[h], key = x + ',' + z, g = goal.get(key);
+    if (g) { const pts = []; for (let c = key; c; c = prev.get(c)) pts.push(c.split(',').map(Number)); pts.push([sx, sz]); pts.reverse(); return { pts, ...g, steps: pts.length - 2 }; }
+    if (dist(x, z, sx, sz) >= R) continue;
+    for (const [dx, dz] of DIRS) { const n = (x + dx) + ',' + (z + dz); if (!prev.has(n) && can(x, z, dx, dz)) { prev.set(n, key); q.push([x + dx, z + dz]); } }
+  }
+  return null;
+}
 
 // One entry per monster kind (name + level).
 const kinds = new Map();
@@ -186,7 +221,7 @@ function draw() {
     for (const [x, z, plane] of pts) {
       if (!inLayer(z)) continue;
       const key = Math.floor(x / cell) + ',' + Math.floor(z / cell);
-      const e = g.get(key) || g.set(key, { x: 0, z: 0, n: 0, up: 0 }).get(key);
+      const e = g.get(key) || g.set(key, { x: 0, z: 0, n: 0, up: 0, p: [x, z] }).get(key); // p = one real tile of the group
       e.x += x; e.z += z; e.n++; e.up ||= plane;
     }
     return [...g.values()].map(e => ({ ...e, x: e.x / e.n, z: e.z / e.n }));
@@ -214,7 +249,7 @@ function draw() {
     ctx.beginPath(); ctx.moveTo(px + 2.5, py); ctx.lineTo(px + 7, py - 3.5); ctx.lineTo(px + 7, py + 3.5); ctx.closePath(); ctx.fill(); // tail
     ctx.beginPath(); ctx.arc(px - 4, py - .8, .9, 0, 7); ctx.fillStyle = '#1565c0'; ctx.fill(); // eye
     count(e.n, px, py, rad);
-    hits.push({ px, py, rad: rad + 3, text: `${e.n > 1 ? e.n + '× ' : ''}Fishing spot: ${FISH[type] || type}` });
+    hits.push({ px, py, rad: rad + 3, spot: e.p, wide: true, text: `${e.n > 1 ? e.n + '× ' : ''}Fishing spot: ${FISH[type] || type}` });
   };
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const k of sorted) if (shown(k)) for (const e of groups(k.pts)) monster(e, k);
@@ -232,10 +267,19 @@ function draw() {
       ctx.beginPath(); ctx.arc(px, py, 4, 0, 7); ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = '#111'; ctx.stroke();
     }
     count(e.n, px, py, rad);
-    hits.push({ px, py, rad: rad + 3, text: `${e.n > 1 ? e.n + '× ' : ''}${name} (${skill} ${level})` });
+    hits.push({ px, py, rad: rad + 3, spot: e.p, text: `${e.n > 1 ? e.n + '× ' : ''}${name} (${skill} ${level})` });
   };
   for (const i of resOn) for (const e of groups(resPts[i])) resIcon(e, i);
   if ($('fishon').checked) for (const type in FISH) for (const e of groups(SPAWNS.fish.filter(f => f[0] === type).map(([, x, z]) => [x, z, 0]))) fishIcon(e, type); // on top: they are what you look for
+  if (route) { // dashed yellow walk path with a ring on the monster
+    const P = route.pts.map(([x, z]) => toScreen(x, z));
+    ctx.save(); ctx.lineJoin = ctx.lineCap = 'round'; ctx.beginPath(); P.forEach(([px, py], i) => i ? ctx.lineTo(px, py) : ctx.moveTo(px, py));
+    ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(0,0,0,.65)'; ctx.stroke();
+    ctx.lineWidth = 3.5; ctx.strokeStyle = '#ffd84a'; ctx.setLineDash([8, 6]); ctx.stroke(); ctx.setLineDash([]);
+    const [ex, ey] = toScreen(route.x, route.z);
+    ctx.beginPath(); ctx.arc(ex, ey, 14, 0, 7); ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,.65)'; ctx.stroke(); ctx.lineWidth = 3; ctx.strokeStyle = '#ffd84a'; ctx.stroke();
+    ctx.restore();
+  }
   if (layer === 'surface' && s > .5) { // town names last, so markers never hide them
     ctx.font = `700 ${Math.round(Math.min(17, 10 + s * 1.5))}px Inter,sans-serif`; ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.fillStyle = '#fff';
     for (const [n, x, z] of SPAWNS.labels) { const [px, py] = toScreen(x, z); if (!vis(px, py)) continue; const t = n.replace(/\//g, ' '); ctx.strokeText(t, px, py); ctx.fillText(t, px, py); }
@@ -284,7 +328,11 @@ function info(x, z, px, py) {
   }
   const coord = `0_${x >> 6}_${z >> 6}_${x & 63}_${z & 63}`;
   const h = hitAt(px, py);
-  tip.innerHTML = (h ? `<div class="hit">${esc(h.text)}</div>` : '') + `<b>${x}, ${z}</b>${layer === 'surface' ? ' · near ' + esc(town(x, z)) : ''}<br>` + (lines.length ? lines.join('<br>') : 'Nothing ticked within 8 tiles.') +
+  route = h?.spot ? findRoute(...h.spot, h.wide) : null;
+  const way = !h?.spot ? '' : route ? `<div class="route">Closest ticked monster: <b>${esc(route.k.name)} (level ${route.k.level})</b>, ${route.steps < 2 ? 'right next to the spot' : route.steps + ' steps away. Follow the yellow path'}.</div>`
+    : walk[layer] ? '<div class="route">No ticked monster you can walk to within 100 tiles. Tick more monsters or raise the max level.</div>' : '';
+  draw();
+  tip.innerHTML = (h ? `<div class="hit">${esc(h.text)}</div>` + way : '') + `<b>${x}, ${z}</b>${layer === 'surface' ? ' · near ' + esc(town(x, z)) : ''}<br>` + (lines.length ? lines.join('<br>') : 'Nothing ticked within 8 tiles.') +
     (layer === 'surface' ? `<br><a href="https://tools.losthq.rs/map/?markers=${coord}&zoom=4" target="_blank" rel="noopener">Open in the LostHQ map</a>` : '');
   tip.style.display = 'block';
   tip.style.left = Math.max(8, Math.min(px + 12, r.width - tip.offsetWidth - 8)) + 'px';
@@ -293,7 +341,7 @@ function info(x, z, px, py) {
 
 for (const id of ['surface', 'under']) $(id).addEventListener('click', () => {
   layer = id; $('surface').setAttribute('aria-pressed', id === 'surface'); $('under').setAttribute('aria-pressed', id === 'under');
-  tip.style.display = 'none'; fit(); skillList(); list(); afk(); draw();
+  tip.style.display = 'none'; route = null; fit(); skillList(); list(); afk(); draw();
 });
 const ro = new ResizeObserver(draw); ro.observe(map);
 fit(); skillList(); list(); afk(); draw();
