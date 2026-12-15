@@ -51,7 +51,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--acc);flex:none;ma
 .btns button{text-align:left;padding:8px 12px}
 .btns button b{display:block;font-size:14px}.btns button small{font-size:12px}
 #saved{min-height:18px;padding:4px 8px;font-size:13px;color:var(--acc)}
-details{margin:12px 8px 0;font-size:13px;color:var(--mute)}summary{cursor:pointer;font-weight:600;color:var(--ink)}
+details{margin:12px 8px 0;font-size:13px;color:var(--mute)}details.tips{background:var(--hov);border-radius:8px;padding:8px 10px}details.tips ul{padding-left:0}details.tips li{margin:4px 0 0 16px}summary{cursor:pointer;font-weight:600;color:var(--ink)}
 details li{margin:4px 0 0 16px;list-style:disc}
 main{position:relative;overflow:hidden;background:#0d0d0d;touch-action:none;cursor:grab}
 canvas{display:block;width:100%;height:100%}
@@ -80,7 +80,15 @@ canvas{display:block;width:100%;height:100%}
   </header>
 
   <section class="pane" id="pane-afk" role="tabpanel">
-    <p style="margin-top:12px">Fishing spots with a ticked monster within <select id="range" aria-label="Distance in steps"><option>5</option><option>10</option><option>15</option><option>25</option></select> steps that can walk to you and keeps fighting while you fish. Hit it, then fish.</p>
+    <details class="tips" open><summary>AFK tips (from the game's server code)</summary><ul>
+      <li><b>Turn auto retaliate off.</b> Otherwise you hit back, stop fishing and kill the monster.</li>
+      <li>Every swing at you, a miss too, blocks logout for about 10 seconds, so you stay logged in while it keeps swinging.</li>
+      <li>Stand inside the monster's yellow square (tap it). Outside it, it gives up.</li>
+      <li><b>Random events</b> come about once an hour when you stay in one place. Ignore a genie or old man for about a minute and you get teleported away. Fishing can bring a river troll as strong as you: keep food.</li>
+      <li>After 10 minutes in one place, aggressive monsters stop starting fights. Always hit first.</li>
+      <li>Monsters with 1-3 HP die or run from one hit: hit softly.</li>
+    </ul></details>
+    <p style="margin-top:10px">Fishing spots with a ticked monster within <select id="range" aria-label="Distance in steps"><option>5</option><option>10</option><option>15</option><option>25</option></select> steps that can walk to you and keeps fighting while you fish. Hit it, then fish.</p>
     <ul id="afk"></ul>
   </section>
 
@@ -381,8 +389,10 @@ function controls() { // settings -> controls
   $('range').value = S.afkRange; $('pathr').value = S.pathRange;
   $('group').checked = S.group; $('names').checked = S.names; $('keepview').checked = S.keepView;
   seg('size', 'size'); seg('ground', 'ground'); showTab(S.tab);
+  document.querySelector('details.tips').open = S.tips !== false; // stays closed once you close it
   const d = load('spawnmap-defaults'); $('d-when').textContent = d?.savedAt ? 'Saved ' + new Date(d.savedAt).toLocaleString() : 'None saved yet';
 }
+document.querySelector('details.tips').addEventListener('toggle', e => { S.tips = e.target.open; save(); });
 $('max').addEventListener('change', e => { S.max = +e.target.value; list(); redo(); });
 $('range').addEventListener('change', e => { S.afkRange = +e.target.value; afk(); save(); });
 $('pathr').addEventListener('change', e => { S.pathRange = +e.target.value; save(); });
