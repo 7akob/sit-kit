@@ -1,4 +1,4 @@
-// Monster spawns, fishing spots and a terrain picture, for the spawn map page (app/spawn-map/index.html).
+// Monster spawns, fishing spots, trees, mining rocks and a terrain picture, for the spawn map page (app/spawn-map/index.html).
 // Usage: git clone --depth 1 https://github.com/LostCityRS/Content <dir>; node tools/extract-spawns.js <dir> [maxLevel]
 // Map files maps/mX_Z.jm2: "==== MAP ====" lines "plane x z: h30 o22 u48" (oN/uN = flo id N-1),
 // "==== NPC ====" lines "plane x z: npcId" (npc id -> debug name in pack/npc.pack). World x = X*64+x, z = Z*64+z.
@@ -10,7 +10,22 @@ const { load } = require('./content');
 const dir = process.argv[2], maxLevel = Number(process.argv[3] || 20);
 const C = load(dir);
 const pack = (f) => Object.fromEntries(fs.readFileSync(path.join(dir, 'pack', f), 'utf8').split(/\r?\n/).filter(Boolean).map(l => l.split('=')).map(([i, n]) => [i, n]));
-const npcIds = pack('npc.pack'), floIds = pack('flo.pack');
+const npcIds = pack('npc.pack'), floIds = pack('flo.pack'), locIds = pack('loc.pack');
+
+// Trees and rocks: the woodcutting/mining dbrows list their loc names with level and ore. Rows with the same name merge.
+const resTypes = [], resOf = {}; // resTypes[i] = [skill, name, level]; resOf[locName] = i
+for (const b of C.ofExt('dbrow')) {
+    const table = C.get(b, 'table'), mining = table === 'mining_table';
+    if (!mining && table !== 'woodcutting_trees') continue;
+    if (/rune_essence|desertrescue/.test(b.id)) continue; // essence mine is its own place; quest rock
+    const locs = C.all(b, 'data').filter(v => /^(tree|rock),/.test(v)).map(v => v.split(',')[1]).filter(l => !/^macro_/.test(l)); // macro_ = random-event rocks
+    const name = mining ? C.data(b, 'ore_name')[0].replace(/^./, c => c.toUpperCase()) : C.get(C.blocks.get('loc:' + locs[0]), 'name');
+    if (['Tree', 'Dead tree', 'Jungle Tree'].includes(name)) continue; // plain-log trees are everywhere (12k+): no use on a map
+    const level = Number(C.data(b, mining ? 'rock_level' : 'levelrequired')?.[0] || 1) || 1;
+    let i = resTypes.findIndex(t => t[1] === name);
+    if (i < 0) i = resTypes.push([mining ? 'Mining' : 'Woodcutting', name, level]) - 1;
+    for (const l of locs) resOf[l] = i;
+}
 
 // Floor colours; textured floors have none, so pick one by texture.
 const TEX = { water: 0x3a5f8f, gungywater: 0x4a6a3a, lava: 0xc04010, planks: 0x7a5a30, marble: 0xd0d0d0, pebblefloor: 0x808070, fountain: 0x3a5f8f };
@@ -22,7 +37,7 @@ for (const [id, name] of Object.entries(floIds)) {
 }
 if (!Object.values(floColour).some(v => v != null)) throw new Error('no floor colours read: is .flo in content.js?');
 
-const spawns = [], fish = [], tiles = []; // tiles: [worldX, worldZ, rgb, isOverlay]
+const spawns = [], fish = [], res = [], tiles = []; // tiles: [worldX, worldZ, rgb, isOverlay]
 for (const f of fs.readdirSync(path.join(dir, 'maps')).filter(n => /^m\d+_\d+\.jm2$/.test(n))) {
     const [, mx, mz] = /m(\d+)_(\d+)/.exec(f).map(Number);
     let section = '';
@@ -38,6 +53,7 @@ for (const f of fs.readdirSync(path.join(dir, 'maps')).filter(n => /^m\d+_\d+\.j
             const [rgb, over] = oc != null ? [oc, 1] : [uc, 0];
             if (rgb != null && rgb !== 0xff00ff) tiles.push([x, z, rgb, over]); // magenta = the game's "draw nothing" floor
         }
+        if (section === 'LOC') { const i = resOf[locIds[m[4].split(' ')[0]]]; if (i !== undefined) res.push([i, x, z]); }
         if (section === 'NPC') {
             const b = C.blocks.get('npc:' + npcIds[m[4].trim()]);
             if (b && C.get(b, 'name') === 'Fishing spot') { // op1..op5 like "Net/Bait"; "Fish" = quest-only spots
@@ -55,7 +71,10 @@ for (const f of fs.readdirSync(path.join(dir, 'maps')).filter(n => /^m\d+_\d+\.j
 // Two pictures: mainland surface (z 2752-4159; the odd test squares further north are left out) and underground (z >= 6400, shifted up), same x range.
 function png(w, h, px) {
     const raw = Buffer.alloc((w * 3 + 1) * h);
-    for (let y = 0; y < h; y++) px.copy(raw, y * (w * 3 + 1) + 1, y * w * 3, (y + 1) * w * 3);
+    for (let y = 0; y < h; y++) { // filter 2 ("Up": each byte minus the one above) keeps smooth ground small
+        const o = y * (w * 3 + 1); raw[o] = 2;
+        for (let i = 0; i < w * 3; i++) raw[o + 1 + i] = px[y * w * 3 + i] - (y ? px[(y - 1) * w * 3 + i] : 0);
+    }
     const chunk = (type, data) => {
         const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
         const td = Buffer.concat([Buffer.from(type), data]), crc = Buffer.alloc(4); crc.writeUInt32BE(zlib.crc32(td));
@@ -82,7 +101,8 @@ for (const [name, test, shift] of [['surface', z => z >= 2752 && z < 4160, 0], [
             if (yy < 0 || xx < 0 || yy >= h || xx >= w || grid[j] < 0 || over[j]) continue;
             r += grid[j] >> 16; g += grid[j] >> 8 & 255; b += grid[j] & 255; n++;
         }
-        px[i * 3] = r / n; px[i * 3 + 1] = g / n; px[i * 3 + 2] = b / n;
+        const q = (v) => Math.round(v / n / 4) * 4; // rounded to 4 steps: invisible, but compresses far better
+        px[i * 3] = q(r); px[i * 3 + 1] = q(g); px[i * 3 + 2] = q(b);
     }
     layers[name] = { x0, z1, w, h, shift, img: 'data:image/png;base64,' + png(w, h, px).toString('base64') };
 }
@@ -91,6 +111,7 @@ const labels = fs.readFileSync(path.join(dir, 'maps', 'labels.txt'), 'utf8').spl
 
 console.assert(spawns.some(s => s[0] === 'Rat' && s[1] === 1), 'expected level 1 rats');
 console.assert(fish.some(f => f[0] === 'Lure/Bait'), 'expected fly fishing spots');
+console.assert(['Willow', 'Copper', 'Coal'].every(n => res.some(r => resTypes[r[0]][1] === n)), 'expected willows, copper and coal');
 const out = process.argv[4] || path.join(__dirname, '..', 'spawn-map', 'data.js');
-fs.writeFileSync(out, `// Made by app/tools/extract-spawns.js from github.com/LostCityRS/Content (MIT). Do not edit by hand.\nconst SPAWNS=${JSON.stringify({ layers, labels, spawns, fish })};\n`);
+fs.writeFileSync(out, `// Made by app/tools/extract-spawns.js from github.com/LostCityRS/Content (MIT). Do not edit by hand.\nconst SPAWNS=${JSON.stringify({ layers, labels, spawns, fish, resTypes, res })};\n`);
 console.log(spawns.length, 'spawns,', new Set(spawns.map(s => s[0] + s[1])).size, 'kinds ->', out);
