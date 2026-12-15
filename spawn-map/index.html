@@ -4,57 +4,121 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>04scape spawn map</title>
-<meta name="claude:search" content="Interactive map of where low-level monsters and fishing spots are in 2004scape: rats, men, ducks, chickens, goblins and more up to level 20. Pick monsters and a max level, drag and zoom the map, click for exact tiles. Also trees and mining rocks with their levels. Click a fishing spot, tree or rock for the walking path to the closest ticked monster. Lists AFK fishing spots that have weak monsters close by. Surface and underground layers.">
+<meta name="claude:search" content="Interactive map of where low-level monsters and fishing spots are in 2004scape: rats, men, ducks, chickens, goblins and more up to level 20. Pick monsters and a max level, drag and zoom the map, click for exact tiles. Also trees and mining rocks with their levels. Click a fishing spot, tree or rock for the walking path to the closest ticked monster. Lists AFK fishing spots that have weak monsters close by. Tabs for AFK spots, skilling, monsters and settings; choices are saved and can be kept as your own defaults.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#e9dfc6,#1b1812);--panel:light-dark(#f6efdc,#26211a);--ink:light-dark(#22190d,#efe5cf);--mute:light-dark(#6b5b42,#a99a7f);--line:light-dark(#c9b994,#3e3527);--acc:#c8331f;--fish:#38b6ff}
+:root{color-scheme:light dark;--bg:light-dark(#e9dfc6,#1b1812);--panel:light-dark(#f6efdc,#26211a);--ink:light-dark(#22190d,#efe5cf);--mute:light-dark(#6b5b42,#a99a7f);--line:light-dark(#d6c7a2,#3e3527);--hov:light-dark(#ece2c8,#302920);--acc:#c8331f}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;height:100dvh;display:grid;grid-template-columns:300px minmax(0,1fr);overflow:hidden}
-aside{background:var(--panel);border-right:1px solid var(--line);overflow:auto}
-h1{font:700 30px/1.05 'Pixelify Sans',sans-serif;margin:16px 16px 4px;color:var(--acc)}
-h2{font:700 18px/1.2 'Pixelify Sans',sans-serif;margin:14px 16px 6px}
-p{margin:0 16px 10px;color:var(--mute);font-size:13px}
-.ctl{display:flex;gap:8px;flex-wrap:wrap;padding:0 16px 10px;align-items:center}
-button,select,input[type=search]{font:inherit;font-size:16px;min-height:40px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;padding:0 10px;cursor:pointer}
-button[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
-input[type=search]{flex:1;cursor:text}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;height:100dvh;display:grid;grid-template-columns:320px minmax(0,1fr);overflow:hidden}
+aside{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
+header{padding:14px 14px 0;border-bottom:1px solid var(--line)}
+h1{font:700 24px/1 'Pixelify Sans',sans-serif;margin:0 0 12px;color:var(--acc)}
+h2{font:700 12px/1 Inter,sans-serif;letter-spacing:0;margin:16px 8px 6px;color:var(--mute);display:flex;align-items:center;gap:8px}
+h2 span{flex:1}
+p{margin:0 8px 10px;color:var(--mute);font-size:13px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+button,select,input[type=search]{font:inherit;font-size:15px;min-height:38px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:0 10px;cursor:pointer}
+button:hover{border-color:var(--mute)}
+input[type=search]{flex:1;cursor:text;font-size:16px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;padding:2px;background:var(--bg)}
+.seg button{border:0;min-height:32px;background:none;border-radius:7px;font-size:14px;padding:0 10px}
+.seg button[aria-pressed=true]{background:var(--acc);color:#fff}
+.lv{margin-left:auto;font-size:14px;color:var(--mute);display:flex;align-items:center;gap:6px}
+.lv select{min-height:34px}
+nav{display:flex;margin:0 -14px}
+nav button{flex:1;border:0;border-radius:0;background:none;min-height:42px;font-size:14px;font-weight:600;color:var(--mute);border-bottom:3px solid transparent}
+nav button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc)}
+.pane{flex:1;overflow:auto;padding:4px 8px 24px}
+.pane[hidden]{display:none}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-ul{list-style:none;margin:0;padding:0 8px 8px}
-li label,li button{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:6px;cursor:pointer;min-height:36px;width:100%;border:0;background:none;text-align:left;font-size:14px}
-li label:hover,li button:hover{background:var(--bg)}
-li i{width:12px;height:12px;border-radius:50%;flex:none;border:2px solid #000}
+ul{list-style:none;margin:0;padding:0}
+li label,li>button{display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:8px;cursor:pointer;min-height:38px;width:100%;border:0;background:none;text-align:left;font-size:14px}
+li label:hover,li>button:hover{background:var(--hov)}
+li i{width:14px;height:14px;border-radius:50%;flex:none;border:2px solid #000}
 li i.r{border-radius:3px}li i.f{background:#1565c0;border-color:#fff}
 li span{flex:1}small{color:var(--mute)}
-#afk li button{display:block}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--acc);flex:none;margin:0}
+#afk li>button{display:block;padding:8px}
+#afk b{font-weight:600}
+.mini{font-size:12px;min-height:28px;padding:0 8px;border-radius:6px;font-weight:600}
+.set{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px;min-height:44px;border-radius:8px}
+.set:hover{background:var(--hov)}
+#pathr{min-width:78px}
+.set>span{font-size:14px}.set small{display:block;font-size:12px}
+.btns{display:grid;gap:8px;padding:4px 8px}
+.btns button{text-align:left;padding:8px 12px}
+.btns button b{display:block;font-size:14px}.btns button small{font-size:12px}
+#saved{min-height:18px;padding:4px 8px;font-size:13px;color:var(--acc)}
+details{margin:12px 8px 0;font-size:13px;color:var(--mute)}summary{cursor:pointer;font-weight:600;color:var(--ink)}
+details li{margin:4px 0 0 16px;list-style:disc}
 main{position:relative;overflow:hidden;background:#0d0d0d;touch-action:none;cursor:grab}
 canvas{display:block;width:100%;height:100%}
-#tip{position:absolute;max-width:290px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:14px;display:none;box-shadow:0 6px 20px #0006;cursor:auto}
+#tip{position:absolute;max-width:290px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px;display:none;box-shadow:0 6px 20px #0006;cursor:auto}
 #tip a{color:var(--acc)}#tip .route{margin:2px 0 6px;padding:6px 8px;border-radius:6px;background:#ffd84a33;border-left:3px solid #ffd84a}#tip .hit{font-weight:600;font-size:15px;margin-bottom:4px}
 #hover{position:absolute;pointer-events:none;background:#111d;color:#fff;font-size:13px;font-weight:600;padding:4px 8px;border-radius:6px;white-space:nowrap;display:none}
 #zoom{position:absolute;right:12px;bottom:12px;display:flex;flex-direction:column;gap:6px}
-#zoom button{width:44px;height:44px;font-size:22px;padding:0}
-@media(max-width:700px){body{grid-template-columns:1fr;grid-template-rows:45dvh minmax(0,1fr)}aside{border-right:0;border-bottom:1px solid var(--line);order:2}main{order:1}h1{font-size:24px;margin-top:10px}}
+#zoom button{width:44px;height:44px;font-size:22px;padding:0;background:var(--panel)}
+@media(max-width:700px){body{grid-template-columns:1fr;grid-template-rows:50dvh minmax(0,1fr)}aside{border-right:0;border-top:1px solid var(--line);order:2}main{order:1}header{padding-top:10px}h1{font-size:20px;margin-bottom:8px}.row{margin-bottom:8px}}
 </style>
 </head>
 <body>
 <aside>
-  <h1>04scape spawn map</h1>
-  <p>Monsters up to level 20, fishing spots, trees and rocks, from the game's own map files (LostCityRS Content). Click the map for tiles and what is near. Click a fishing spot, tree or rock to get the walking path to the closest ticked monster.</p>
-  <div class="ctl">
-    <button id="surface" aria-pressed="true">Surface</button>
-    <button id="under" aria-pressed="false">Underground</button>
-    <label>Max level <select id="max"></select></label>
-  </div>
-  <h2>AFK fishing spots</h2>
-  <p>Fishing spots with a ticked monster within <select id="range" aria-label="Distance in tiles"><option>5</option><option selected>10</option><option>15</option></select> tiles, closest first. Hit one, then fish: it follows you and keeps you in combat.</p>
-  <ul id="afk"></ul>
-  <h2>Skilling</h2>
-  <ul id="skill"></ul>
-  <h2>Monsters</h2>
-  <div class="ctl"><input type="search" id="q" placeholder="Find a monster" aria-label="Find a monster"><button id="none">None</button></div>
-  <ul id="list"></ul>
+  <header>
+    <h1>04scape spawn map</h1>
+    <div class="row">
+      <div class="seg" role="group" aria-label="Layer"><button id="surface" aria-pressed="true">Surface</button><button id="under" aria-pressed="false">Underground</button></div>
+      <label class="lv">Max level <select id="max"></select></label>
+    </div>
+    <nav role="tablist">
+      <button role="tab" data-tab="afk" aria-selected="true">AFK</button>
+      <button role="tab" data-tab="skill" aria-selected="false">Skilling</button>
+      <button role="tab" data-tab="mon" aria-selected="false">Monsters</button>
+      <button role="tab" data-tab="set" aria-selected="false">Settings</button>
+    </nav>
+  </header>
+
+  <section class="pane" id="pane-afk" role="tabpanel">
+    <p style="margin-top:12px">Fishing spots with a ticked monster within <select id="range" aria-label="Distance in tiles"><option>5</option><option>10</option><option>15</option></select> tiles. Hit the monster, then fish: it follows you and keeps you in combat.</p>
+    <ul id="afk"></ul>
+  </section>
+
+  <section class="pane" id="pane-skill" role="tabpanel" hidden>
+    <ul id="skill"></ul>
+  </section>
+
+  <section class="pane" id="pane-mon" role="tabpanel" hidden>
+    <div class="row" style="margin:12px 0 4px"><input type="search" id="q" placeholder="Find a monster" aria-label="Find a monster"></div>
+    <div class="row" style="padding:0 0 4px"><button class="mini" id="m-start">Starter set</button><button class="mini" id="m-all">All</button><button class="mini" id="m-none">None</button></div>
+    <ul id="list"></ul>
+  </section>
+
+  <section class="pane" id="pane-set" role="tabpanel" hidden>
+    <h2><span>Map</span></h2>
+    <div class="set"><span>Marker size</span><div class="seg" id="size"><button data-v="s">S</button><button data-v="m">M</button><button data-v="l">L</button></div></div>
+    <label class="set"><span>Group nearby markers<small>One marker with a count when zoomed out</small></span><input type="checkbox" id="group"></label>
+    <label class="set"><span>Town names</span><input type="checkbox" id="names"></label>
+    <div class="set"><span>Ground colours</span><div class="seg" id="ground"><button data-v="calm">Calm</button><button data-v="game">Game</button></div></div>
+    <label class="set"><span>Remember where I was<small>Opens at the same place and zoom</small></span><input type="checkbox" id="keepview"></label>
+    <h2><span>Walking paths</span></h2>
+    <div class="set"><span>Path search, tiles<small>How far a path may go from a skilling spot</small></span><select id="pathr"><option value="50">50</option><option value="100">100</option><option value="150">150</option></select></div>
+    <h2><span>Your defaults</span></h2>
+    <p>Everything you change is saved in this browser by itself. Defaults are a second copy you can go back to.</p>
+    <div class="btns">
+      <button id="d-save"><b>Save as my defaults</b><small>Ticks, max level, settings</small></button>
+      <button id="d-load"><b>Go back to my defaults</b><small id="d-when">None saved yet</small></button>
+      <button id="d-reset"><b>Start over</b><small>The standard set, as on first visit</small></button>
+    </div>
+    <div id="saved" role="status"></div>
+    <details><summary>How to use</summary><ul>
+      <li>Drag to move, scroll or pinch to zoom.</li>
+      <li>Hover or tap a marker to see what it is.</li>
+      <li>Tap a fishing spot, tree or rock: a yellow path goes to the closest ticked monster you can walk to.</li>
+      <li>Tap anywhere for the tile and everything within 8 tiles.</li>
+      <li>A white ring on a monster means it is upstairs.</li>
+    </ul><p style="margin:8px 0 0">Data: the game's own map files (LostCityRS Content).</p></details>
+  </section>
 </aside>
 <main id="map">
   <canvas id="cv" aria-label="Map with spawn points"></canvas>
@@ -78,11 +142,67 @@ for (const k in SPAWNS.layers) {
 }
 let route = null; // { pts: [[x, z]], k, x, z, steps } from the last tapped skilling spot
 
+// One entry per monster kind (name + level).
+const kinds = new Map();
+for (const [name, level, x, z, plane] of SPAWNS.spawns) {
+  const key = name + '|' + level;
+  if (!kinds.has(key)) kinds.set(key, { key, name, level, pts: [] });
+  kinds.get(key).pts.push([x, z, plane]);
+}
+const sorted = [...kinds.values()].sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+let hue = 0; for (const k of sorted) { do hue = (hue + 137.5) % 360; while (hue > 180 && hue < 240); k.col = `hsl(${hue} 90% 58%)`; } // blue is for fishing spots
+const START = ['Rat', 'Man', 'Woman', 'Duck', 'Giant rat', 'Chicken', 'Goblin', 'Cow', 'Imp', 'Rabbit', 'Spider', 'Giant spider', 'Monkey', 'Monk'];
+const FISH = { 'Net/Bait': 'Net/bait: shrimp, sardine, herring', 'Lure/Bait': 'Lure/bait: trout, salmon, pike', 'Cage/Harpoon': 'Cage/harpoon: lobster, tuna, swordfish', 'Net/Harpoon': 'Net/harpoon: mackerel, cod, bass, shark', 'Net': 'Net', 'Bait': 'Bait' };
+// Trees and rocks: SPAWNS.resTypes[i] = [skill, name, level]; colours are the badge fill.
+const RES_COL = { Oak: '#7a9a3a', Willow: '#a3c55a', 'Maple tree': '#d2691e', Yew: '#2f6b3f', 'Magic tree': '#6a5acd', 'Hollow tree': '#7a6a4a', 'Achey Tree': '#b08850',
+  Clay: '#d8c08c', Copper: '#c87533', Tin: '#b8b8b8', Iron: '#8a5a44', Coal: '#3a3a3a', Silver: '#e4e4e4', Gold: '#e6c200', Mithril: '#4a5fa8', Adamantite: '#3f7d4f',
+  Runite: '#4fb3c8', Limestone: '#ece4c8', Blurite: '#3b6fd6', Gems: '#c03ab8' };
+const RES_START = ['Willow', 'Maple tree', 'Yew', 'Copper', 'Tin', 'Iron', 'Coal'];
+const resPts = SPAWNS.resTypes.map(() => []); for (const [i, x, z] of SPAWNS.res) resPts[i].push([x, z, 0]);
+
+// ---------- saved state ----------
+// "spawnmap" = what you have now (saved on every change); "spawnmap-defaults" = your own defaults. Monsters are saved
+// by "name|level", rocks and trees by name, so an update of the map data keeps your ticks.
+const STANDARD = () => ({
+  on: sorted.filter(k => START.includes(k.name) && k.level <= 3).map(k => k.key), res: [...RES_START], fish: true, max: 3,
+  tab: 'afk', layer: 'surface', afkRange: 10, pathRange: 100, size: 'm', group: true, names: true, ground: 'calm', keepView: true, view: null,
+});
+const load = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
+const store = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); return true; } catch { return false; } };
+function migrate(o) { // pages before 2026-12-15 saved rocks/trees by number
+  if (o && Array.isArray(o.res) && typeof o.res[0] === 'number') o.res = o.res.map(i => SPAWNS.resTypes[i]?.[1]).filter(Boolean);
+  return o;
+}
+let S = { ...STANDARD(), ...migrate(load('spawnmap-defaults')), ...migrate(load('spawnmap')) };
+let on = new Set(S.on), resOn = new Set(S.res);
+let saveTimer;
+function save() { // wait a moment so dragging does not write 60 times a second
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => store('spawnmap', snapshot(true)), 300);
+}
+function snapshot(withView) {
+  const r = map.getBoundingClientRect(), [cx, cz] = toTile(r.width / 2, r.height / 2);
+  return { ...S, on: [...on], res: [...resOn], view: withView && S.keepView ? { layer: S.layer, x: cx, z: cz, s } : null };
+}
+function apply(o) { // put a saved state on screen
+  S = { ...STANDARD(), ...o }; on = new Set(S.on); resOn = new Set(S.res);
+  route = null; tip.style.display = 'none';
+  setLayer(S.layer, false); controls(); everything();
+}
+
+// ---------- helpers ----------
+function inLayer(z) { const L = SPAWNS.layers[S.layer]; return z <= L.z1 && z > L.z1 - L.h; }
+const shown = k => on.has(k.key) && k.level <= S.max;
+const dist = (ax, az, bx, bz) => Math.max(Math.abs(ax - bx), Math.abs(az - bz)); // tiles, like the game counts them
+const town = (x, z) => SPAWNS.labels.reduce((b, l) => { const d = Math.hypot(l[1] - x, l[2] - z); return d < b[1] ? [l[0], d] : b; }, ['', 1e9])[0].replace(/\//g, ' ');
+const resIndex = name => SPAWNS.resTypes.findIndex(t => t[1] === name);
+const SIZE = { s: .75, m: 1, l: 1.3 };
+
 // Walk outward from a skilling spot (breadth first, 8 directions, walls and blocked tiles respected) until standing
 // next to a spawn of a ticked monster. Gives the closest one by walking, not as the crow flies.
 const DIRS = [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [1, -1], [-1, -1], [-1, 1]];
-function findRoute(sx, sz, wide, R = 100) { // wide: start from every free tile within 2 (a fishing spot in a river: both banks)
-  const W = walk[layer], L = SPAWNS.layers[layer]; if (!W) return null;
+function findRoute(sx, sz, wide, R = S.pathRange) { // wide: start from every free tile within 2 (a fishing spot in a river: both banks)
+  const W = walk[S.layer], L = SPAWNS.layers[S.layer]; if (!W) return null;
   const idx = (x, z) => x < L.x0 || x >= L.x0 + L.w || z > L.z1 || z <= L.z1 - L.h ? -1 : (L.z1 - z) * L.w + (x - L.x0);
   const free = (x, z) => { const i = idx(x, z); return i >= 0 && !(W[i] & 1); };
   const step = (x, z, dx, dz) => { // one orthogonal step: no wall on either side of the shared edge
@@ -106,44 +226,14 @@ function findRoute(sx, sz, wide, R = 100) { // wide: start from every free tile 
   return null;
 }
 
-// One entry per monster kind (name + level).
-const kinds = new Map();
-for (const [name, level, x, z, plane] of SPAWNS.spawns) {
-  const key = name + '|' + level;
-  if (!kinds.has(key)) kinds.set(key, { key, name, level, pts: [] });
-  kinds.get(key).pts.push([x, z, plane]);
-}
-const sorted = [...kinds.values()].sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
-let h = 0; for (const k of sorted) { do h = (h + 137.5) % 360; while (h > 180 && h < 240); k.col = `hsl(${h} 90% 58%)`; } // blue is for fishing spots
-const START = ['Rat', 'Man', 'Woman', 'Duck', 'Giant rat', 'Chicken', 'Goblin', 'Cow', 'Imp', 'Rabbit', 'Spider', 'Giant spider', 'Monkey', 'Monk'];
-const FISH = { 'Net/Bait': 'Net/bait: shrimp, sardine, herring', 'Lure/Bait': 'Lure/bait: trout, salmon, pike', 'Cage/Harpoon': 'Cage/harpoon: lobster, tuna, swordfish', 'Net/Harpoon': 'Net/harpoon: mackerel, cod, bass, shark', 'Net': 'Net', 'Bait': 'Bait' };
-// Trees and rocks: SPAWNS.resTypes[i] = [skill, name, level]; colours are the badge fill.
-const RES_COL = { Oak: '#7a9a3a', Willow: '#a3c55a', 'Maple tree': '#d2691e', Yew: '#2f6b3f', 'Magic tree': '#6a5acd', 'Hollow tree': '#7a6a4a', 'Achey Tree': '#b08850',
-  Clay: '#d8c08c', Copper: '#c87533', Tin: '#b8b8b8', Iron: '#8a5a44', Coal: '#3a3a3a', Silver: '#e4e4e4', Gold: '#e6c200', Mithril: '#4a5fa8', Adamantite: '#3f7d4f',
-  Runite: '#4fb3c8', Limestone: '#ece4c8', Blurite: '#3b6fd6', Gems: '#c03ab8' };
-const RES_START = ['Willow', 'Maple tree', 'Yew', 'Copper', 'Tin', 'Iron', 'Coal'];
-const resPts = SPAWNS.resTypes.map(() => []); for (const [i, x, z] of SPAWNS.res) resPts[i].push([x, z, 0]);
-let saved = null; try { saved = JSON.parse(localStorage.getItem('spawnmap')); } catch {}
-const resOn = new Set(saved?.res || SPAWNS.resTypes.map((t, i) => RES_START.includes(t[1]) ? i : -1).filter(i => i >= 0));
-const on = new Set(saved?.on || sorted.filter(k => START.includes(k.name) && k.level <= 3).map(k => k.key));
-let layer = 'surface', maxLvl = saved?.max || 3;
-
-$('max').innerHTML = Array.from({ length: 20 }, (_, i) => `<option${i + 1 === maxLvl ? ' selected' : ''}>${i + 1}</option>`).join('');
-function save() { try { localStorage.setItem('spawnmap', JSON.stringify({ on: [...on], max: maxLvl, res: [...resOn], fish: $('fishon').checked })); } catch {} }
-function inLayer(z) { const L = SPAWNS.layers[layer]; return z <= L.z1 && z > L.z1 - L.h; }
-const shown = k => on.has(k.key) && k.level <= maxLvl;
-const dist = (ax, az, bx, bz) => Math.max(Math.abs(ax - bx), Math.abs(az - bz)); // tiles, like the game counts them
-const town = (x, z) => SPAWNS.labels.reduce((b, l) => { const d = Math.hypot(l[1] - x, l[2] - z); return d < b[1] ? [l[0], d] : b; }, ['', 1e9])[0].replace(/\//g, ' ');
-
-// Fishing spots grouped: same type within 8 tiles = one place.
-const places = [];
+// ---------- AFK spots ----------
+const places = []; // fishing spots grouped: same type within 8 tiles = one place
 for (const [type, x, z] of SPAWNS.fish) {
   const p = places.find(p => p.type === type && dist(p.x, p.z, x, z) <= 8);
   if (p) { p.n++; p.pts.push([x, z]); } else places.push({ type, x, z, n: 1, pts: [[x, z]] });
 }
-
 function afk() {
-  const R = +$('range').value;
+  const R = S.afkRange;
   const rows = places.filter(p => inLayer(p.z)).map(p => {
     const near = []; let best = 1e9;
     for (const k of sorted) {
@@ -154,68 +244,116 @@ function afk() {
     }
     return { p, near, best };
   }).filter(r => r.near.length).sort((a, b) => a.best - b.best);
-  $('afk').innerHTML = rows.length ? rows.map((r, i) => `<li><button data-i="${places.indexOf(r.p)}"><b>${esc(r.p.type)}</b> near ${esc(town(r.p.x, r.p.z))} <small>· ${r.best} tiles</small><br><small>${esc(r.near.join(', '))}</small></button></li>`).join('')
-    : '<li><p>None with the ticked monsters. Tick more or raise the distance.</p></li>';
+  $('afk').innerHTML = rows.length ? rows.map(r => `<li><button data-i="${places.indexOf(r.p)}"><b>${esc(r.p.type)}</b> near ${esc(town(r.p.x, r.p.z))} <small>· ${r.best} tiles</small><br><small>${esc(r.near.join(', '))}</small></button></li>`).join('')
+    : '<li><p>None with the ticked monsters. Tick more in Monsters, raise the max level or the distance.</p></li>';
 }
 $('afk').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const p = places[b.dataset.i], r = map.getBoundingClientRect();
   s = 6; const [px, py] = toScreen(p.x, p.z); ox += r.width / 2 - px; oy += r.height / 2 - py; draw();
-  info(p.x, p.z, r.width / 2, r.height / 2);
+  info(p.x, p.z, r.width / 2, r.height / 2); save();
 });
 
+// ---------- monsters ----------
 function list() {
   const q = $('q').value.trim().toLowerCase();
-  $('list').innerHTML = sorted.filter(k => k.level <= maxLvl && (!q || k.name.toLowerCase().includes(q))).map(k => {
+  let last = 0;
+  $('list').innerHTML = sorted.filter(k => k.level <= S.max && (!q || k.name.toLowerCase().includes(q))).map(k => {
     const n = k.pts.filter(p => inLayer(p[1])).length;
     if (!n) return '';
-    return `<li><label><input type="checkbox" data-k="${esc(k.key)}"${on.has(k.key) ? ' checked' : ''}><i style="background:${k.col}"></i><span>${esc(k.name)} <small>lvl ${k.level}</small></span><small>${n}</small></label></li>`;
-  }).join('');
+    const head = k.level !== last ? `<li><h2><span>Level ${k.level}</span></h2></li>` : ''; last = k.level;
+    return head + `<li><label><input type="checkbox" data-k="${esc(k.key)}"${on.has(k.key) ? ' checked' : ''}><i style="background:${k.col}"></i><span>${esc(k.name)}</span><small>${n}</small></label></li>`;
+  }).join('') || '<li><p>No monster with that name up to this level.</p></li>';
 }
 const redo = () => { save(); afk(); draw(); };
 $('list').addEventListener('change', e => { const k = e.target.dataset.k; e.target.checked ? on.add(k) : on.delete(k); redo(); });
 $('q').addEventListener('input', list);
-$('max').addEventListener('change', e => { maxLvl = +e.target.value; list(); redo(); });
-$('none').addEventListener('click', () => { on.clear(); list(); redo(); });
-$('range').addEventListener('change', afk);
+const setMonsters = keys => { on = new Set(keys); list(); redo(); };
+$('m-none').addEventListener('click', () => setMonsters([]));
+$('m-all').addEventListener('click', () => setMonsters([...on, ...sorted.filter(k => k.level <= S.max).map(k => k.key)]));
+$('m-start').addEventListener('click', () => setMonsters(STANDARD().on));
+
+// ---------- skilling ----------
 function skillList() {
   const row = (attrs, icon, name, sub, n) => `<li><label><input type="checkbox" ${attrs}>${icon}<span>${name} <small>${sub}</small></span><small>${n}</small></label></li>`;
+  const head = (title, group) => `<li><h2><span>${title}</span><button class="mini" data-all="${group}">All</button><button class="mini" data-none="${group}">None</button></h2></li>`;
   const fishN = SPAWNS.fish.filter(f => inLayer(f[2])).length;
-  $('skill').innerHTML = (fishN ? row(`id="fishon"${saved?.fish === false ? '' : ' checked'}`, '<i class="f"></i>', 'Fishing spots', '', fishN) : '<li hidden><input type="checkbox" id="fishon"></li>') +
-    SPAWNS.resTypes.map((t, i) => [t, i]).sort((a, b) => a[0][0].localeCompare(b[0][0]) || a[0][2] - b[0][2]).map(([[skill, name, level], i]) => {
-      const n = resPts[i].filter(p => inLayer(p[1])).length;
-      return n ? row(`data-r="${i}"${resOn.has(i) ? ' checked' : ''}`, `<i class="${skill === 'Mining' ? 'r' : ''}" style="background:${RES_COL[name] || '#888'}"></i>`, esc(name), `${skill} ${level}`, n) : '';
-    }).join('');
+  let html = fishN ? `<li><h2><span>Fishing</span></h2></li>` + row(`id="fishon"${S.fish ? ' checked' : ''}`, '<i class="f"></i>', 'Fishing spots', '', fishN) : '';
+  for (const skill of ['Woodcutting', 'Mining']) {
+    const rows = SPAWNS.resTypes.map((t, i) => [t, i]).filter(([t, i]) => t[0] === skill && resPts[i].some(p => inLayer(p[1]))).sort((a, b) => a[0][2] - b[0][2]);
+    if (rows.length) html += head(skill, skill) + rows.map(([[, name, level], i]) =>
+      row(`data-r="${esc(name)}"${resOn.has(name) ? ' checked' : ''}`, `<i class="${skill === 'Mining' ? 'r' : ''}" style="background:${RES_COL[name] || '#888'}"></i>`, esc(name), `level ${level}`, resPts[i].filter(p => inLayer(p[1])).length)).join('');
+  }
+  $('skill').innerHTML = html;
 }
 $('skill').addEventListener('change', e => {
-  const i = e.target.dataset.r;
-  if (i !== undefined) e.target.checked ? resOn.add(+i) : resOn.delete(+i);
-  if (saved) saved.fish = $('fishon').checked;
+  const r = e.target.dataset.r;
+  if (r !== undefined) e.target.checked ? resOn.add(r) : resOn.delete(r);
+  if (e.target.id === 'fishon') S.fish = e.target.checked;
   save(); draw();
 });
+$('skill').addEventListener('click', e => {
+  const g = e.target.dataset.all || e.target.dataset.none; if (!g) return;
+  for (const t of SPAWNS.resTypes) if (t[0] === g) e.target.dataset.all ? resOn.add(t[1]) : resOn.delete(t[1]);
+  skillList(); save(); draw();
+});
 
-// View: tile (x, z) -> screen. s = pixels per tile.
+// ---------- tabs, header and settings ----------
+function showTab(t) {
+  S.tab = t;
+  for (const b of document.querySelectorAll('nav button')) b.setAttribute('aria-selected', b.dataset.tab === t);
+  for (const p of document.querySelectorAll('.pane')) p.hidden = p.id !== 'pane-' + t;
+}
+document.querySelector('nav').addEventListener('click', e => { const t = e.target.closest('button')?.dataset.tab; if (t) { showTab(t); save(); } });
+const seg = (id, key) => {
+  for (const b of $(id).querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.v === S[key]);
+  $(id).onclick = e => { const v = e.target.closest('button')?.dataset.v; if (v) { S[key] = v; seg(id, key); save(); draw(); } };
+};
+function controls() { // settings -> controls
+  $('max').innerHTML = Array.from({ length: 20 }, (_, i) => `<option${i + 1 === S.max ? ' selected' : ''}>${i + 1}</option>`).join('');
+  $('range').value = S.afkRange; $('pathr').value = S.pathRange;
+  $('group').checked = S.group; $('names').checked = S.names; $('keepview').checked = S.keepView;
+  seg('size', 'size'); seg('ground', 'ground'); showTab(S.tab);
+  const d = load('spawnmap-defaults'); $('d-when').textContent = d?.savedAt ? 'Saved ' + new Date(d.savedAt).toLocaleString() : 'None saved yet';
+}
+$('max').addEventListener('change', e => { S.max = +e.target.value; list(); redo(); });
+$('range').addEventListener('change', e => { S.afkRange = +e.target.value; afk(); save(); });
+$('pathr').addEventListener('change', e => { S.pathRange = +e.target.value; save(); });
+for (const id of ['group', 'names', 'keepview']) $(id).addEventListener('change', e => { S[{ keepview: 'keepView' }[id] || id] = e.target.checked; save(); draw(); });
+const say = t => { $('saved').textContent = t; clearTimeout(say.t); say.t = setTimeout(() => $('saved').textContent = '', 4000); };
+$('d-save').addEventListener('click', () => { say(store('spawnmap-defaults', { ...snapshot(false), savedAt: Date.now() }) ? 'Saved as your defaults.' : 'Could not save: this browser blocks storage.'); controls(); });
+$('d-load').addEventListener('click', () => { const d = migrate(load('spawnmap-defaults')); if (!d) return say('No defaults saved yet.'); apply({ ...d, tab: 'set' }); save(); say('Back to your defaults.'); });
+$('d-reset').addEventListener('click', () => { apply({ ...STANDARD(), tab: 'set' }); save(); say('Started over with the standard set. Your saved defaults are still there.'); });
+
+// ---------- view: tile (x, z) -> screen, s = pixels per tile ----------
 let s = 1, ox = 0, oy = 0;
 function fit() {
-  const L = SPAWNS.layers[layer], r = map.getBoundingClientRect();
+  const L = SPAWNS.layers[S.layer], r = map.getBoundingClientRect();
   s = Math.min(r.width / L.w, r.height / L.h); ox = (r.width - L.w * s) / 2; oy = (r.height - L.h * s) / 2;
-  if (layer === 'surface') { s = Math.max(s * 2.2, 1.4); ox = r.width / 2 - (3222 - L.x0) * s; oy = r.height / 2 - (L.z1 - 3220) * s; } // start around Lumbridge/Draynor
+  if (S.layer === 'surface') centre(3222, 3220, Math.max(s * 2.2, 1.4)); // start around Lumbridge/Draynor
 }
-const toScreen = (x, z) => { const L = SPAWNS.layers[layer]; return [ox + (x - L.x0 + .5) * s, oy + (L.z1 - z + .5) * s]; };
-const toTile = (px, py) => { const L = SPAWNS.layers[layer]; return [Math.floor((px - ox) / s) + L.x0, L.z1 - Math.floor((py - oy) / s)]; };
+function centre(x, z, scale) { const L = SPAWNS.layers[S.layer], r = map.getBoundingClientRect(); s = scale; ox = r.width / 2 - (x - L.x0) * s; oy = r.height / 2 - (L.z1 - z) * s; }
+const toScreen = (x, z) => { const L = SPAWNS.layers[S.layer]; return [ox + (x - L.x0 + .5) * s, oy + (L.z1 - z + .5) * s]; };
+const toTile = (px, py) => { const L = SPAWNS.layers[S.layer]; return [Math.floor((px - ox) / s) + L.x0, L.z1 - Math.floor((py - oy) / s)]; };
+function setLayer(id, user = true) {
+  S.layer = id; $('surface').setAttribute('aria-pressed', id === 'surface'); $('under').setAttribute('aria-pressed', id === 'under');
+  tip.style.display = 'none'; route = null;
+  const v = S.view; if (!user && S.keepView && v?.layer === id) centre(v.x, v.z, v.s); else fit();
+}
+for (const id of ['surface', 'under']) $(id).addEventListener('click', () => { setLayer(id); everything(); save(); });
 
 let hits = []; // markers drawn last frame, for hover and tap: { px, py, rad, text }
 const hitAt = (px, py) => hits.reduce((b, h) => { const d = Math.hypot(h.px - px, h.py - py); return d <= h.rad && (!b || d < b.d) ? { ...h, d } : b; }, null);
 function draw() {
-  const r = map.getBoundingClientRect(), dpr = devicePixelRatio || 1, L = SPAWNS.layers[layer];
+  const r = map.getBoundingClientRect(), dpr = devicePixelRatio || 1, L = SPAWNS.layers[S.layer], k = SIZE[S.size] || 1;
   cv.width = r.width * dpr; cv.height = r.height * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.imageSmoothingEnabled = s < 2; // smooth when zoomed out, crisp tiles when zoomed in
-  ctx.filter = 'saturate(.7) brightness(1.12)'; // calmer ground so the markers stand out
-  if (imgs[layer].complete) ctx.drawImage(imgs[layer], ox, oy, L.w * s, L.h * s);
+  ctx.filter = S.ground === 'calm' ? 'saturate(.7) brightness(1.12)' : 'none'; // calmer ground so the markers stand out
+  if (imgs[S.layer].complete) ctx.drawImage(imgs[S.layer], ox, oy, L.w * s, L.h * s);
   ctx.filter = 'none';
   const vis = (px, py) => px > -30 && py > -30 && px < r.width + 30 && py < r.height + 30;
-  // Points of one kind closer than ~26px on screen become one marker with a count.
-  const cell = 26 / s;
+  // Points of one kind closer than ~26px on screen become one marker with a count (or one per tile with grouping off).
+  const cell = S.group ? 26 * k / s : 1;
   const groups = (pts) => {
     const g = new Map();
     for (const [x, z, plane] of pts) {
@@ -233,44 +371,49 @@ function draw() {
     ctx.font = '700 10px Inter,sans-serif'; const w = Math.max(14, ctx.measureText(t).width + 6);
     ctx.beginPath(); ctx.roundRect(bx - w / 2, by - 7, w, 14, 7); ctx.fillStyle = '#111'; ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(t, bx, by + .5);
   };
-  const monster = (e, k) => {
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const monster = (e, m) => {
     const [px, py] = toScreen(e.x, e.z); if (!vis(px, py)) return;
-    const rad = 7;
-    ctx.beginPath(); ctx.arc(px, py, rad, 0, 7); ctx.fillStyle = k.col; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = e.up ? '#fff' : '#111'; ctx.stroke();
+    const rad = 7 * k;
+    ctx.beginPath(); ctx.arc(px, py, rad, 0, 7); ctx.fillStyle = m.col; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = e.up ? '#fff' : '#111'; ctx.stroke();
     count(e.n, px, py, rad);
-    hits.push({ px, py, rad: rad + 4, text: `${e.n > 1 ? e.n + '× ' : ''}${k.name} (level ${k.level})${e.up ? ', upstairs' : ''}` });
+    hits.push({ px, py, rad: rad + 4, text: `${e.n > 1 ? e.n + '× ' : ''}${m.name} (level ${m.level})${e.up ? ', upstairs' : ''}` });
   };
+  // Icons are drawn at medium size and scaled, so S/M/L keep the same shape.
+  const icon = (px, py, paint) => { ctx.save(); ctx.translate(px, py); ctx.scale(k, k); paint(); ctx.restore(); };
   const fishIcon = (e, type) => { // blue badge with a white fish
     const [px, py] = toScreen(e.x, e.z); if (!vis(px, py)) return;
-    const rad = 10;
-    ctx.beginPath(); ctx.arc(px, py, rad, 0, 7); ctx.fillStyle = '#1565c0'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
-    ctx.fillStyle = '#fff';
-    ctx.beginPath(); ctx.ellipse(px - 1.5, py, 5, 3.2, 0, 0, 7); ctx.fill(); // body
-    ctx.beginPath(); ctx.moveTo(px + 2.5, py); ctx.lineTo(px + 7, py - 3.5); ctx.lineTo(px + 7, py + 3.5); ctx.closePath(); ctx.fill(); // tail
-    ctx.beginPath(); ctx.arc(px - 4, py - .8, .9, 0, 7); ctx.fillStyle = '#1565c0'; ctx.fill(); // eye
-    count(e.n, px, py, rad);
-    hits.push({ px, py, rad: rad + 3, spot: e.p, wide: true, text: `${e.n > 1 ? e.n + '× ' : ''}Fishing spot: ${FISH[type] || type}` });
+    icon(px, py, () => {
+      ctx.beginPath(); ctx.arc(0, 0, 10, 0, 7); ctx.fillStyle = '#1565c0'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.ellipse(-1.5, 0, 5, 3.2, 0, 0, 7); ctx.fill(); // body
+      ctx.beginPath(); ctx.moveTo(2.5, 0); ctx.lineTo(7, -3.5); ctx.lineTo(7, 3.5); ctx.closePath(); ctx.fill(); // tail
+      ctx.beginPath(); ctx.arc(-4, -.8, .9, 0, 7); ctx.fillStyle = '#1565c0'; ctx.fill(); // eye
+    });
+    count(e.n, px, py, 10 * k);
+    hits.push({ px, py, rad: 13 * k, spot: e.p, wide: true, text: `${e.n > 1 ? e.n + '× ' : ''}Fishing spot: ${FISH[type] || type}` });
   };
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  for (const k of sorted) if (shown(k)) for (const e of groups(k.pts)) monster(e, k);
-  const resIcon = (e, i) => {
+  const resIcon = (e, name) => {
     const [px, py] = toScreen(e.x, e.z); if (!vis(px, py)) return;
-    const [skill, name, level] = SPAWNS.resTypes[i], rad = 9, col = RES_COL[name] || '#888';
-    ctx.lineWidth = 2; ctx.strokeStyle = '#fff';
-    if (skill === 'Woodcutting') { // white badge with a tree in the tree's colour
-      ctx.beginPath(); ctx.arc(px, py, rad, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = '#1d3a24'; ctx.stroke();
-      ctx.fillStyle = '#5b3a1e'; ctx.fillRect(px - 1.3, py + 1, 2.6, 5.5);
-      ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(px, py - 7); ctx.lineTo(px + 6, py + 3); ctx.lineTo(px - 6, py + 3); ctx.closePath(); ctx.fill();
-    } else { // grey rock with the ore colour on it
-      ctx.beginPath(); ctx.moveTo(px - rad, py + 4); ctx.lineTo(px - 6, py - 6); ctx.lineTo(px + 2, py - rad); ctx.lineTo(px + rad, py - 2); ctx.lineTo(px + 7, py + 6); ctx.lineTo(px - 3, py + 8); ctx.closePath();
-      ctx.fillStyle = '#6d6a66'; ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.arc(px, py, 4, 0, 7); ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = '#111'; ctx.stroke();
-    }
-    count(e.n, px, py, rad);
-    hits.push({ px, py, rad: rad + 3, spot: e.p, text: `${e.n > 1 ? e.n + '× ' : ''}${name} (${skill} ${level})` });
+    const [skill, , level] = SPAWNS.resTypes[resIndex(name)], col = RES_COL[name] || '#888';
+    icon(px, py, () => {
+      ctx.lineWidth = 2;
+      if (skill === 'Woodcutting') { // white badge with a tree in the tree's colour
+        ctx.beginPath(); ctx.arc(0, 0, 9, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = '#1d3a24'; ctx.stroke();
+        ctx.fillStyle = '#5b3a1e'; ctx.fillRect(-1.3, 1, 2.6, 5.5);
+        ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(6, 3); ctx.lineTo(-6, 3); ctx.closePath(); ctx.fill();
+      } else { // grey rock with the ore colour on it
+        ctx.beginPath(); ctx.moveTo(-9, 4); ctx.lineTo(-6, -6); ctx.lineTo(2, -9); ctx.lineTo(9, -2); ctx.lineTo(7, 6); ctx.lineTo(-3, 8); ctx.closePath();
+        ctx.fillStyle = '#6d6a66'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, 4, 0, 7); ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = '#111'; ctx.stroke();
+      }
+    });
+    count(e.n, px, py, 9 * k);
+    hits.push({ px, py, rad: 12 * k, spot: e.p, text: `${e.n > 1 ? e.n + '× ' : ''}${name} (${skill} ${level})` });
   };
-  for (const i of resOn) for (const e of groups(resPts[i])) resIcon(e, i);
-  if ($('fishon').checked) for (const type in FISH) for (const e of groups(SPAWNS.fish.filter(f => f[0] === type).map(([, x, z]) => [x, z, 0]))) fishIcon(e, type); // on top: they are what you look for
+  for (const m of sorted) if (shown(m)) for (const e of groups(m.pts)) monster(e, m);
+  for (const name of resOn) { const i = resIndex(name); if (i >= 0) for (const e of groups(resPts[i])) resIcon(e, name); }
+  if (S.fish) for (const type in FISH) for (const e of groups(SPAWNS.fish.filter(f => f[0] === type).map(([, x, z]) => [x, z, 0]))) fishIcon(e, type); // on top: they are what you look for
   if (route) { // dashed yellow walk path with a ring on the monster
     const P = route.pts.map(([x, z]) => toScreen(x, z));
     ctx.save(); ctx.lineJoin = ctx.lineCap = 'round'; ctx.beginPath(); P.forEach(([px, py], i) => i ? ctx.lineTo(px, py) : ctx.moveTo(px, py));
@@ -280,15 +423,15 @@ function draw() {
     ctx.beginPath(); ctx.arc(ex, ey, 14, 0, 7); ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,.65)'; ctx.stroke(); ctx.lineWidth = 3; ctx.strokeStyle = '#ffd84a'; ctx.stroke();
     ctx.restore();
   }
-  if (layer === 'surface' && s > .5) { // town names last, so markers never hide them
+  if (S.names && S.layer === 'surface' && s > .5) { // town names last, so markers never hide them
     ctx.font = `700 ${Math.round(Math.min(17, 10 + s * 1.5))}px Inter,sans-serif`; ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.fillStyle = '#fff';
     for (const [n, x, z] of SPAWNS.labels) { const [px, py] = toScreen(x, z); if (!vis(px, py)) continue; const t = n.replace(/\//g, ' '); ctx.strokeText(t, px, py); ctx.fillText(t, px, py); }
   }
 }
 
-// Pan + zoom (mouse, touch, buttons).
+// ---------- pan + zoom (mouse, touch, buttons) ----------
 const ptrs = new Map(); let moved = 0, pinch = 0;
-function zoomAt(f, px, py) { const old = s; s = Math.max(.2, Math.min(24, s * f)); const k = s / old; ox = px - (px - ox) * k; oy = py - (py - oy) * k; draw(); }
+function zoomAt(f, px, py) { const old = s; s = Math.max(.2, Math.min(24, s * f)); const k = s / old; ox = px - (px - ox) * k; oy = py - (py - oy) * k; draw(); save(); }
 map.addEventListener('wheel', e => { e.preventDefault(); const r = map.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.25 : .8, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
 cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; pinch = 0; });
 cv.addEventListener('pointermove', e => {
@@ -309,18 +452,18 @@ cv.addEventListener('pointermove', e => {
   ox += e.clientX - lx; oy += e.clientY - ly; moved += Math.abs(e.clientX - lx) + Math.abs(e.clientY - ly); tip.style.display = 'none'; draw();
 });
 const up = e => { ptrs.delete(e.pointerId); pinch = 0; };
-cv.addEventListener('pointerup', e => { up(e); if (moved < 6) { const r = map.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top; info(...toTile(px, py), px, py); } });
+cv.addEventListener('pointerup', e => { up(e); if (moved < 6) { const r = map.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top; info(...toTile(px, py), px, py); } else save(); });
 cv.addEventListener('pointercancel', up);
 cv.addEventListener('pointerleave', () => { hover.style.display = 'none'; });
 $('zin').addEventListener('click', () => { const r = map.getBoundingClientRect(); zoomAt(1.5, r.width / 2, r.height / 2); });
 $('zout').addEventListener('click', () => { const r = map.getBoundingClientRect(); zoomAt(1 / 1.5, r.width / 2, r.height / 2); });
 
-// What is within 8 tiles of a tile, plus a LostHQ map link.
+// What is within 8 tiles of a tile, plus a LostHQ map link; a tapped skilling spot also gets a walking path.
 function info(x, z, px, py) {
   const r = map.getBoundingClientRect(), lines = [];
-  const fish = {}; for (const [t, fx, fz] of SPAWNS.fish) if (inLayer(fz) && dist(fx, fz, x, z) <= 8) fish[t] = (fish[t] || 0) + 1;
+  const fish = {}; if (S.fish) for (const [t, fx, fz] of SPAWNS.fish) if (inLayer(fz) && dist(fx, fz, x, z) <= 8) fish[t] = (fish[t] || 0) + 1;
   for (const t in fish) lines.push(`${fish[t]}× fishing spot: ${esc(FISH[t] || t)}`);
-  for (const i of resOn) { const n = resPts[i].filter(p => inLayer(p[1]) && dist(p[0], p[1], x, z) <= 8).length; if (n) { const [sk, nm, lv] = SPAWNS.resTypes[i]; lines.push(`${n}× ${esc(nm)} (${sk} ${lv})`); } }
+  for (const name of resOn) { const i = resIndex(name); if (i < 0) continue; const n = resPts[i].filter(p => inLayer(p[1]) && dist(p[0], p[1], x, z) <= 8).length; if (n) { const [sk, , lv] = SPAWNS.resTypes[i]; lines.push(`${n}× ${esc(name)} (${sk} ${lv})`); } }
   for (const k of sorted) {
     if (!shown(k)) continue;
     const n = k.pts.filter(p => inLayer(p[1]) && dist(p[0], p[1], x, z) <= 8).length;
@@ -330,21 +473,18 @@ function info(x, z, px, py) {
   const h = hitAt(px, py);
   route = h?.spot ? findRoute(...h.spot, h.wide) : null;
   const way = !h?.spot ? '' : route ? `<div class="route">Closest ticked monster: <b>${esc(route.k.name)} (level ${route.k.level})</b>, ${route.steps < 2 ? 'right next to the spot' : route.steps + ' steps away. Follow the yellow path'}.</div>`
-    : walk[layer] ? '<div class="route">No ticked monster you can walk to within 100 tiles. Tick more monsters or raise the max level.</div>' : '';
+    : walk[S.layer] ? `<div class="route">No ticked monster you can walk to within ${S.pathRange} tiles. Tick more monsters, raise the max level or the path distance in Settings.</div>` : '';
   draw();
-  tip.innerHTML = (h ? `<div class="hit">${esc(h.text)}</div>` + way : '') + `<b>${x}, ${z}</b>${layer === 'surface' ? ' · near ' + esc(town(x, z)) : ''}<br>` + (lines.length ? lines.join('<br>') : 'Nothing ticked within 8 tiles.') +
-    (layer === 'surface' ? `<br><a href="https://tools.losthq.rs/map/?markers=${coord}&zoom=4" target="_blank" rel="noopener">Open in the LostHQ map</a>` : '');
+  tip.innerHTML = (h ? `<div class="hit">${esc(h.text)}</div>` + way : '') + `<b>${x}, ${z}</b>${S.layer === 'surface' ? ' · near ' + esc(town(x, z)) : ''}<br>` + (lines.length ? lines.join('<br>') : 'Nothing ticked within 8 tiles.') +
+    (S.layer === 'surface' ? `<br><a href="https://tools.losthq.rs/map/?markers=${coord}&zoom=4" target="_blank" rel="noopener">Open in the LostHQ map</a>` : '');
   tip.style.display = 'block';
   tip.style.left = Math.max(8, Math.min(px + 12, r.width - tip.offsetWidth - 8)) + 'px';
   tip.style.top = Math.max(8, Math.min(py + 12, r.height - tip.offsetHeight - 8)) + 'px';
 }
 
-for (const id of ['surface', 'under']) $(id).addEventListener('click', () => {
-  layer = id; $('surface').setAttribute('aria-pressed', id === 'surface'); $('under').setAttribute('aria-pressed', id === 'under');
-  tip.style.display = 'none'; route = null; fit(); skillList(); list(); afk(); draw();
-});
-const ro = new ResizeObserver(draw); ro.observe(map);
-fit(); skillList(); list(); afk(); draw();
+function everything() { skillList(); list(); afk(); draw(); }
+const ro = new ResizeObserver(() => draw()); ro.observe(map);
+setLayer(S.layer, false); controls(); everything();
 }
 </script>
 </body>
