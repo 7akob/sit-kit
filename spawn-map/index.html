@@ -76,7 +76,7 @@ for (const [name, level, x, z, plane] of SPAWNS.spawns) {
   kinds.get(key).pts.push([x, z, plane]);
 }
 const sorted = [...kinds.values()].sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
-let h = 0; for (const k of sorted) k.col = `hsl(${(h += 137.5) % 360} 90% 58%)`;
+let h = 0; for (const k of sorted) { do h = (h + 137.5) % 360; while (h > 180 && h < 240); k.col = `hsl(${h} 90% 58%)`; } // blue is for fishing spots
 const START = ['Rat', 'Man', 'Woman', 'Duck', 'Giant rat', 'Chicken', 'Goblin', 'Cow', 'Imp', 'Rabbit', 'Spider', 'Giant spider', 'Monkey', 'Monk'];
 const FISH = { 'Net/Bait': 'Net/bait: shrimp, sardine, herring', 'Lure/Bait': 'Lure/bait: trout, salmon, pike', 'Cage/Harpoon': 'Cage/harpoon: lobster, tuna, swordfish', 'Net/Harpoon': 'Net/harpoon: mackerel, cod, bass, shark', 'Net': 'Net', 'Bait': 'Bait' };
 let saved = null; try { saved = JSON.parse(localStorage.getItem('spawnmap')); } catch {}
@@ -149,30 +149,36 @@ const toTile = (px, py) => { const L = SPAWNS.layers[layer]; return [Math.floor(
 function draw() {
   const r = map.getBoundingClientRect(), dpr = devicePixelRatio || 1, L = SPAWNS.layers[layer];
   cv.width = r.width * dpr; cv.height = r.height * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = s < 2; // smooth when zoomed out, crisp tiles when zoomed in
+  ctx.filter = 'saturate(.7) brightness(1.12)'; // calmer ground so the markers stand out
   if (imgs[layer].complete) ctx.drawImage(imgs[layer], ox, oy, L.w * s, L.h * s);
-  const vis = (px, py) => px > -10 && py > -10 && px < r.width + 10 && py < r.height + 10;
-  if (layer === 'surface' && s > .6) {
-    ctx.font = `700 ${Math.min(18, 8 + s * 2)}px 'Pixelify Sans',sans-serif`; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.fillStyle = '#ffd84a';
-    for (const [n, x, z] of SPAWNS.labels) { const [px, py] = toScreen(x, z); ctx.strokeText(n, px, py); ctx.fillText(n, px, py); }
-  }
-  const rad = Math.max(2.5, Math.min(7, s * 1.4));
-  if ($('fishon').checked) {
-    ctx.fillStyle = '#38b6ff'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
-    for (const [, x, z] of SPAWNS.fish) {
+  ctx.filter = 'none';
+  const vis = (px, py) => px > -30 && py > -30 && px < r.width + 30 && py < r.height + 30;
+  // Points of one kind closer than ~26px on screen become one marker with a count.
+  const cell = 26 / s;
+  const groups = (pts) => {
+    const g = new Map();
+    for (const [x, z, plane] of pts) {
       if (!inLayer(z)) continue;
-      const [px, py] = toScreen(x, z); if (!vis(px, py)) continue;
-      ctx.fillRect(px - rad, py - rad, rad * 2, rad * 2); ctx.strokeRect(px - rad, py - rad, rad * 2, rad * 2);
+      const key = Math.floor(x / cell) + ',' + Math.floor(z / cell);
+      const e = g.get(key) || g.set(key, { x: 0, z: 0, n: 0, up: 0 }).get(key);
+      e.x += x; e.z += z; e.n++; e.up ||= plane;
     }
-  }
-  for (const k of sorted) {
-    if (!shown(k)) continue;
-    ctx.fillStyle = k.col;
-    for (const [x, z, plane] of k.pts) {
-      if (!inLayer(z)) continue;
-      const [px, py] = toScreen(x, z); if (!vis(px, py)) continue;
-      ctx.beginPath(); ctx.arc(px, py, rad, 0, 7); ctx.fill(); ctx.lineWidth = plane ? 2.5 : 1.2; ctx.strokeStyle = plane ? '#fff' : '#000'; ctx.stroke();
-    }
+    return [...g.values()].map(e => ({ ...e, x: e.x / e.n, z: e.z / e.n }));
+  };
+  const marker = (e, fill, square) => {
+    const [px, py] = toScreen(e.x, e.z); if (!vis(px, py)) return;
+    const rad = Math.min(13, 6 + Math.sqrt(e.n) * 1.6);
+    ctx.beginPath(); square ? ctx.rect(px - rad, py - rad, rad * 2, rad * 2) : ctx.arc(px, py, rad, 0, 7);
+    ctx.fillStyle = fill; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = e.up ? '#fff' : '#111'; ctx.stroke();
+    if (e.n > 1) { ctx.fillStyle = '#111'; ctx.font = `700 ${rad > 9 ? 11 : 9}px Inter,sans-serif`; ctx.fillText(e.n, px, py + 0.5); }
+  };
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if ($('fishon').checked) for (const e of groups(SPAWNS.fish.map(([, x, z]) => [x, z, 0]))) marker(e, '#38b6ff', true);
+  for (const k of sorted) if (shown(k)) for (const e of groups(k.pts)) marker(e, k.col);
+  if (layer === 'surface' && s > .5) { // town names last, so markers never hide them
+    ctx.font = `700 ${Math.round(Math.min(17, 10 + s * 1.5))}px Inter,sans-serif`; ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.fillStyle = '#fff';
+    for (const [n, x, z] of SPAWNS.labels) { const [px, py] = toScreen(x, z); if (!vis(px, py)) continue; const t = n.replace(/\//g, ' '); ctx.strokeText(t, px, py); ctx.fillText(t, px, py); }
   }
 }
 

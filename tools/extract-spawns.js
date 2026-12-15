@@ -22,7 +22,7 @@ for (const [id, name] of Object.entries(floIds)) {
 }
 if (!Object.values(floColour).some(v => v != null)) throw new Error('no floor colours read: is .flo in content.js?');
 
-const spawns = [], fish = [], tiles = []; // tiles: [worldX, worldZ, rgb]
+const spawns = [], fish = [], tiles = []; // tiles: [worldX, worldZ, rgb, isOverlay]
 for (const f of fs.readdirSync(path.join(dir, 'maps')).filter(n => /^m\d+_\d+\.jm2$/.test(n))) {
     const [, mx, mz] = /m(\d+)_(\d+)/.exec(f).map(Number);
     let section = '';
@@ -34,8 +34,9 @@ for (const f of fs.readdirSync(path.join(dir, 'maps')).filter(n => /^m\d+_\d+\.j
         const [plane, x, z] = [+m[1], mx * 64 + +m[2], mz * 64 + +m[3]];
         if (section === 'MAP' && plane === 0) {
             const o = /\bo(\d+)/.exec(m[4]), u = /\bu(\d+)/.exec(m[4]);
-            const rgb = (o && floColour[o[1] - 1]) ?? (u && floColour[u[1] - 1]);
-            if (rgb != null && rgb !== 0xff00ff) tiles.push([x, z, rgb]); // magenta = the game's "draw nothing" floor
+            const oc = o && floColour[o[1] - 1], uc = u && floColour[u[1] - 1];
+            const [rgb, over] = oc != null ? [oc, 1] : [uc, 0];
+            if (rgb != null && rgb !== 0xff00ff) tiles.push([x, z, rgb, over]); // magenta = the game's "draw nothing" floor
         }
         if (section === 'NPC') {
             const b = C.blocks.get('npc:' + npcIds[m[4].trim()]);
@@ -69,7 +70,20 @@ for (const [name, test, shift] of [['surface', z => z >= 2752 && z < 4160, 0], [
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; // no spread: a million tiles overflow the stack
     for (const [x, z] of t) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
     const w = x1 - x0 + 1, h = z1 - z0 + 1, px = Buffer.alloc(w * h * 3); // unknown tiles stay black
-    for (const [x, z, rgb] of t) { const i = ((z1 - z) * w + (x - x0)) * 3; px[i] = rgb >> 16; px[i + 1] = rgb >> 8 & 255; px[i + 2] = rgb & 255; } // north up
+    const grid = new Int32Array(w * h).fill(-1), over = new Uint8Array(w * h);
+    for (const [x, z, rgb, o] of t) { const i = (z1 - z) * w + (x - x0); grid[i] = rgb; over[i] = o; } // north up
+    // Ground (underlay) colours are averaged over 5x5 tiles, like the game client does; roads, water and floors stay sharp.
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = y * w + x; if (grid[i] < 0) continue;
+        let r = 0, g = 0, b = 0, n = 0;
+        if (over[i]) { r = grid[i] >> 16; g = grid[i] >> 8 & 255; b = grid[i] & 255; n = 1; }
+        else for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+            const yy = y + dy, xx = x + dx, j = yy * w + xx;
+            if (yy < 0 || xx < 0 || yy >= h || xx >= w || grid[j] < 0 || over[j]) continue;
+            r += grid[j] >> 16; g += grid[j] >> 8 & 255; b += grid[j] & 255; n++;
+        }
+        px[i * 3] = r / n; px[i * 3 + 1] = g / n; px[i * 3 + 2] = b / n;
+    }
     layers[name] = { x0, z1, w, h, shift, img: 'data:image/png;base64,' + png(w, h, px).toString('base64') };
 }
 const labels = fs.readFileSync(path.join(dir, 'maps', 'labels.txt'), 'utf8').split(/\r?\n/)
