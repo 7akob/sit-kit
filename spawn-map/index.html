@@ -141,6 +141,7 @@ for (const k in SPAWNS.layers) {
   new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer().then(b => { walk[k] = new Uint8Array(b); }).catch(() => {});
 }
 let route = null; // { pts: [[x, z]], k, x, z, steps } from the last tapped skilling spot
+let focus = null; // { kind, res, fish }: what a tapped marker is about; the rest is drawn faint until you tap off
 
 // One entry per monster kind (name + level).
 const kinds = new Map();
@@ -337,7 +338,7 @@ const toScreen = (x, z) => { const L = SPAWNS.layers[S.layer]; return [ox + (x -
 const toTile = (px, py) => { const L = SPAWNS.layers[S.layer]; return [Math.floor((px - ox) / s) + L.x0, L.z1 - Math.floor((py - oy) / s)]; };
 function setLayer(id, user = true) {
   S.layer = id; $('surface').setAttribute('aria-pressed', id === 'surface'); $('under').setAttribute('aria-pressed', id === 'under');
-  tip.style.display = 'none'; route = null;
+  tip.style.display = 'none'; route = null; focus = null;
   const v = S.view; if (!user && S.keepView && v?.layer === id) centre(v.x, v.z, v.s); else fit();
 }
 for (const id of ['surface', 'under']) $(id).addEventListener('click', () => { setLayer(id); everything(); save(); });
@@ -377,7 +378,7 @@ function draw() {
     const rad = 7 * k;
     ctx.beginPath(); ctx.arc(px, py, rad, 0, 7); ctx.fillStyle = m.col; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = e.up ? '#fff' : '#111'; ctx.stroke();
     count(e.n, px, py, rad);
-    hits.push({ px, py, rad: rad + 4, text: `${e.n > 1 ? e.n + '× ' : ''}${m.name} (level ${m.level})${e.up ? ', upstairs' : ''}` });
+    hits.push({ px, py, rad: rad + 4, kind: m.key, text: `${e.n > 1 ? e.n + '× ' : ''}${m.name} (level ${m.level})${e.up ? ', upstairs' : ''}` });
   };
   // Icons are drawn at medium size and scaled, so S/M/L keep the same shape.
   const icon = (px, py, paint) => { ctx.save(); ctx.translate(px, py); ctx.scale(k, k); paint(); ctx.restore(); };
@@ -391,7 +392,7 @@ function draw() {
       ctx.beginPath(); ctx.arc(-4, -.8, .9, 0, 7); ctx.fillStyle = '#1565c0'; ctx.fill(); // eye
     });
     count(e.n, px, py, 10 * k);
-    hits.push({ px, py, rad: 13 * k, spot: e.p, wide: true, text: `${e.n > 1 ? e.n + '× ' : ''}Fishing spot: ${FISH[type] || type}` });
+    hits.push({ px, py, rad: 13 * k, spot: e.p, wide: true, fish: type, text: `${e.n > 1 ? e.n + '× ' : ''}Fishing spot: ${FISH[type] || type}` });
   };
   const resIcon = (e, name) => {
     const [px, py] = toScreen(e.x, e.z); if (!vis(px, py)) return;
@@ -409,11 +410,13 @@ function draw() {
       }
     });
     count(e.n, px, py, 9 * k);
-    hits.push({ px, py, rad: 12 * k, spot: e.p, text: `${e.n > 1 ? e.n + '× ' : ''}${name} (${skill} ${level})` });
+    hits.push({ px, py, rad: 12 * k, spot: e.p, res: name, text: `${e.n > 1 ? e.n + '× ' : ''}${name} (${skill} ${level})` });
   };
-  for (const m of sorted) if (shown(m)) for (const e of groups(m.pts)) monster(e, m);
-  for (const name of resOn) { const i = resIndex(name); if (i >= 0) for (const e of groups(resPts[i])) resIcon(e, name); }
-  if (S.fish) for (const type in FISH) for (const e of groups(SPAWNS.fish.filter(f => f[0] === type).map(([, x, z]) => [x, z, 0]))) fishIcon(e, type); // on top: they are what you look for
+  const faint = on => { ctx.globalAlpha = !focus || on ? 1 : .15; };
+  for (const m of sorted) if (shown(m)) { faint(focus?.kind === m.key); for (const e of groups(m.pts)) monster(e, m); }
+  for (const name of resOn) { const i = resIndex(name); faint(focus?.res === name); if (i >= 0) for (const e of groups(resPts[i])) resIcon(e, name); }
+  if (S.fish) for (const type in FISH) { faint(focus?.fish === type); for (const e of groups(SPAWNS.fish.filter(f => f[0] === type).map(([, x, z]) => [x, z, 0]))) fishIcon(e, type); } // on top: they are what you look for
+  ctx.globalAlpha = 1;
   if (route) { // dashed yellow walk path with a ring on the monster
     const P = route.pts.map(([x, z]) => toScreen(x, z));
     ctx.save(); ctx.lineJoin = ctx.lineCap = 'round'; ctx.beginPath(); P.forEach(([px, py], i) => i ? ctx.lineTo(px, py) : ctx.moveTo(px, py));
@@ -471,15 +474,38 @@ function info(x, z, px, py) {
   }
   const coord = `0_${x >> 6}_${z >> 6}_${x & 63}_${z & 63}`;
   const h = hitAt(px, py);
+  if (!h && focus) { unfocus(); return; } // tapping off a focused marker: back to the normal map
   route = h?.spot ? findRoute(...h.spot, h.wide) : null;
+  focus = h ? { kind: h.kind || route?.k.key, res: h.res, fish: h.fish } : null;
+  if (route) { // zoom out until the whole path fits, keeping the tapped spot where it is if it already fits
+    const xs = route.pts.map(p => p[0]), zs = route.pts.map(p => p[1]);
+    const w = Math.max(...xs) - Math.min(...xs) + 6, d = Math.max(...zs) - Math.min(...zs) + 6;
+    const fitS = Math.min(r.width / w, r.height / d) * .7;
+    const out = route.pts.some(([x, z]) => { const [a, b] = toScreen(x, z); return a < 20 || b < 20 || a > r.width - 20 || b > r.height - 20; });
+    if (out) { centre((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...zs) + Math.max(...zs)) / 2, Math.min(s, fitS)); [px, py] = toScreen(...h.spot); save(); }
+  }
   const way = !h?.spot ? '' : route ? `<div class="route">Closest ticked monster: <b>${esc(route.k.name)} (level ${route.k.level})</b>, ${route.steps < 2 ? 'right next to the spot' : route.steps + ' steps away. Follow the yellow path'}.</div>`
     : walk[S.layer] ? `<div class="route">No ticked monster you can walk to within ${S.pathRange} tiles. Tick more monsters, raise the max level or the path distance in Settings.</div>` : '';
   draw();
   tip.innerHTML = (h ? `<div class="hit">${esc(h.text)}</div>` + way : '') + `<b>${x}, ${z}</b>${S.layer === 'surface' ? ' · near ' + esc(town(x, z)) : ''}<br>` + (lines.length ? lines.join('<br>') : 'Nothing ticked within 8 tiles.') +
     (S.layer === 'surface' ? `<br><a href="https://tools.losthq.rs/map/?markers=${coord}&zoom=4" target="_blank" rel="noopener">Open in the LostHQ map</a>` : '');
   tip.style.display = 'block';
-  tip.style.left = Math.max(8, Math.min(px + 12, r.width - tip.offsetWidth - 8)) + 'px';
-  tip.style.top = Math.max(8, Math.min(py + 12, r.height - tip.offsetHeight - 8)) + 'px';
+  place(px, py);
+}
+function unfocus() { focus = null; route = null; tip.style.display = 'none'; draw(); }
+addEventListener('keydown', e => { if (e.key === 'Escape') unfocus(); });
+// Put the box next to the tap where it covers the least of the path, the spot and the monster.
+function place(px, py) {
+  const r = map.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, m = 8;
+  const pts = (route?.pts || []).map(([x, z]) => toScreen(x, z));
+  const keep = [[px, py], ...(route ? [toScreen(route.x, route.z)] : [])]; // never cover these
+  const cands = [[px + 14, py + 14], [px + 14, py - h - 14], [px - w - 14, py + 14], [px - w - 14, py - h - 14],
+    [m, m], [r.width - w - m, m], [m, r.height - h - m], [r.width - w - m, r.height - h - m]]
+    .map(([x, y]) => [Math.max(m, Math.min(x, r.width - w - m)), Math.max(m, Math.min(y, r.height - h - m))]);
+  const inside = ([a, b], [x, y], pad) => a > x - pad && a < x + w + pad && b > y - pad && b < y + h + pad;
+  const score = c => pts.filter(p => inside(p, c, 4)).length + 1000 * keep.filter(p => inside(p, c, 16)).length;
+  const best = cands.reduce((b, c) => score(c) < score(b) ? c : b);
+  tip.style.left = best[0] + 'px'; tip.style.top = best[1] + 'px';
 }
 
 function everything() { skillList(); list(); afk(); draw(); }
