@@ -152,7 +152,7 @@ for (const [name, level, x, z, plane] of SPAWNS.spawns) {
 }
 const sorted = [...kinds.values()].sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
 let hue = 0; for (const k of sorted) { do hue = (hue + 137.5) % 360; while (hue > 180 && hue < 240); k.col = `hsl(${hue} 90% 58%)`; } // blue is for fishing spots
-const START = ['Rat', 'Man', 'Woman', 'Duck', 'Giant rat', 'Chicken', 'Goblin', 'Cow', 'Imp', 'Rabbit', 'Spider', 'Giant spider', 'Monkey', 'Monk'];
+const START = ['Rat', 'Man', 'Woman', 'Duck', 'Giant rat', 'Chicken', 'Goblin', 'Cow', 'Rabbit', 'Spider', 'Giant spider', 'Monkey', 'Monk'];
 const FISH = { 'Net/Bait': 'Net/bait: shrimp, sardine, herring', 'Lure/Bait': 'Lure/bait: trout, salmon, pike', 'Cage/Harpoon': 'Cage/harpoon: lobster, tuna, swordfish', 'Net/Harpoon': 'Net/harpoon: mackerel, cod, bass, shark', 'Net': 'Net', 'Bait': 'Bait' };
 // Trees and rocks: SPAWNS.resTypes[i] = [skill, name, level]; colours are the badge fill.
 const RES_COL = { Oak: '#7a9a3a', Willow: '#a3c55a', 'Maple tree': '#d2691e', Yew: '#2f6b3f', 'Magic tree': '#6a5acd', 'Hollow tree': '#7a6a4a', 'Achey Tree': '#b08850',
@@ -166,11 +166,12 @@ const resPts = SPAWNS.resTypes.map(() => []); for (const [i, x, z] of SPAWNS.res
 // by "name|level", rocks and trees by name, so an update of the map data keeps your ticks.
 const STANDARD = () => ({
   on: sorted.filter(k => START.includes(k.name) && k.level <= 3).map(k => k.key), res: [...RES_START], fish: true, max: 3,
-  tab: 'afk', layer: 'surface', afkRange: 10, pathRange: 100, size: 'm', group: true, names: true, ground: 'calm', keepView: true, view: null,
+  tab: 'afk', layer: 'surface', afkRange: 10, pathRange: 100, size: 'm', group: true, names: true, ground: 'calm', keepView: true, view: null, noImp: true,
 });
 const load = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
 const store = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); return true; } catch { return false; } };
-function migrate(o) { // pages before 2026-12-15 saved rocks/trees by number
+function migrate(o) { // pages before 2026-12-15 saved rocks/trees by number, and had imps in the starter set (bad for AFK: decided 2026-12-15 by Jakob)
+  if (o && !o.noImp) { if (o.on) o.on = o.on.filter(k => !k.startsWith('Imp|')); o.noImp = true; } // once: later ticking imps back on sticks
   if (o && Array.isArray(o.res) && typeof o.res[0] === 'number') o.res = o.res.map(i => SPAWNS.resTypes[i]?.[1]).filter(Boolean);
   return o;
 }
